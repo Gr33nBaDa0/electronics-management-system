@@ -2,9 +2,9 @@ package gui;
 
 import connectDB.ConnectDB;
 
-import dao.CaLamViec_DAO;
-import dao.NhanVien_DAO;
-import dao.PhanCongCa_DAO;
+import bus.CaLamViec_BUS;
+import bus.NhanVien_BUS;
+import bus.PhanCongCa_BUS;
 
 import entity.CaLamViec;
 import entity.NhanVien;
@@ -12,7 +12,6 @@ import entity.PhanCongCa;
 import entity.TaiKhoan;
 
 import until.GiaoDien;
-import until.InHoaDon;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -23,15 +22,19 @@ import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.sql.SQLException;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -39,56 +42,60 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
 public class PhanCongCa_GUI extends JPanel implements ActionListener {
-    // Màu dùng chung được khai báo ở đầu lớp.
-    private static final Color PRIMARY = GiaoDien.PRIMARY,
-            DARK = GiaoDien.DARK,
-            BACKGROUND = GiaoDien.BACKGROUND,
-            SURFACE = GiaoDien.SURFACE,
-            TEXT = GiaoDien.TEXT,
-            BORDER = GiaoDien.BORDER,
-            ERROR = GiaoDien.ERROR;
+    private static final long serialVersionUID = 1L;
+
+    private static final Color DARK = GiaoDien.DARK;
+    private static final Color SURFACE = GiaoDien.SURFACE;
 
     private final TaiKhoan tk;
     private List<PhanCongCa> ds = new ArrayList<>();
+    private final List<PhanCongCa> hienThi = new ArrayList<>();
+
     private final JComboBox<NhanVien> nv = new JComboBox<>();
-    private final JTextField ngay = new JTextField(LocalDate.now().toString(), 8),
-            ghiChu = new JTextField(24),
-            txtTim = new JTextField(16);
+    private final JTextField ngay = new JTextField(GiaoDien.ngayVN(LocalDate.now()), 10);
     private final JComboBox<CaLamViec> ca = new JComboBox<>();
+    private final JComboBox<String> cboQuay =
+            new JComboBox<>(new String[] {"QUAY_01", "QUAY_02", "Không giữ két"});
+    private final JTextField ghiChu = new JTextField(24);
+    private final JTextField txtTim = new JTextField(18);
     private final JComboBox<String> loc =
             new JComboBox<>(new String[] {"Tất cả", "Chưa mở", "Đang mở", "Đã đóng"});
-    private final JButton btnPhan = taoNut("Phân công"),
-            btnXoa = taoNut("Xóa phân công"),
-            btnMo = taoNut("Mở ca"),
-            btnDong = taoNut("Đối soát / đóng ca"),
-            btnTai = taoNut("Tải lại / lọc"),
-            btnNgay = taoNut("Chọn ngày");
+
+    private final JButton btnPhan = GiaoDien.nutChinh("Phân công");
+    private final JButton btnXoa = taoNut("Xóa phân công");
+    private final JButton btnTai = taoNut("Tải lại / lọc");
+    private final JButton btnNgay = taoNut("Chọn ngày");
+
     private final DefaultTableModel model =
             taoModel(
                     "Mã phân công",
                     "Nhân viên",
+                    "Họ tên",
                     "Ngày",
                     "Ca",
+                    "Quầy",
+                    "Trạng thái",
                     "Quỹ đầu",
                     "Thực đếm",
-                    "Trạng thái",
                     "Mở lúc",
                     "Đóng lúc",
                     "Ghi chú");
     private final JTable table = taoBang(model);
-    private List<PhanCongCa> hienThi = new ArrayList<>();
 
     public PhanCongCa_GUI(TaiKhoan tk) {
         this.tk = tk;
         GiaoDien.boCuc(this);
+        boolean admin = "ADMIN".equals(tk.getQuyen());
+
         nv.setEditable(false);
         nv.setMaximumRowCount(10);
-        nv.setToolTipText("Chọn mã và họ tên nhân viên có trong SQL");
+        nv.setToolTipText("Chọn mã và họ tên nhân viên bán hàng");
         nv.setRenderer(
                 new DefaultListCellRenderer() {
                     @Override
@@ -106,48 +113,84 @@ public class PhanCongCa_GUI extends JPanel implements ActionListener {
                         return this;
                     }
                 });
+
+        ca.setRenderer(
+                new DefaultListCellRenderer() {
+                    @Override
+                    public Component getListCellRendererComponent(
+                            JList<?> list,
+                            Object value,
+                            int index,
+                            boolean selected,
+                            boolean focus) {
+                        super.getListCellRendererComponent(list, value, index, selected, focus);
+                        if (value instanceof CaLamViec) {
+                            CaLamViec c = (CaLamViec) value;
+                            String ten = c.getTenCa() == null ? "" : (" - " + c.getTenCa());
+                            String gio =
+                                    (c.getGioBatDau() != null && c.getGioKetThuc() != null)
+                                            ? (" (" + c.getGioBatDau() + "–" + c.getGioKetThuc() + ")")
+                                            : "";
+                            setText(c.getMaCa() + ten + gio);
+                        }
+                        return this;
+                    }
+                });
+
         ngay.setEditable(false);
         ngay.setToolTipText("Bấm Chọn ngày để mở lịch");
         JPanel oNgay = new JPanel(new BorderLayout(6, 0));
         oNgay.setOpaque(false);
         oNgay.add(ngay, BorderLayout.CENTER);
         oNgay.add(btnNgay, BorderLayout.EAST);
-        JPanel dau =
-                GiaoDien.doc(
-                        GiaoDien.the(
-                                "Phân công nhân viên",
-                                GiaoDien.form(
-                                        4,
-                                        "Mã nhân viên",
-                                        nv,
-                                        "Ngày (yyyy-MM-dd)",
-                                        oNgay,
-                                        "Ca làm việc",
-                                        ca,
-                                        "Ghi chú",
-                                        ghiChu),
-                                taoDong(btnPhan, btnXoa)));
-        add(dau, BorderLayout.NORTH);
+
+        if (admin) {
+            JPanel dau =
+                    GiaoDien.doc(
+                            GiaoDien.the(
+                                    "Phân công nhân viên theo ca & quầy thu ngân",
+                                    GiaoDien.form(
+                                            3,
+                                            "Nhân viên",
+                                            nv,
+                                            "Ngày làm việc (dd/MM/yyyy)",
+                                            oNgay,
+                                            "Ca làm việc",
+                                            ca,
+                                            "Quầy thu ngân",
+                                            cboQuay,
+                                            "Ghi chú phân công",
+                                            ghiChu),
+                                    taoDong(btnPhan, btnXoa)));
+            add(dau, BorderLayout.NORTH);
+        }
+
         JPanel danhSach = new JPanel(new BorderLayout(0, 12));
         danhSach.setOpaque(false);
-        danhSach.add(taoDong(new JLabel("Mã NV / ngày:"), txtTim, loc, btnTai), BorderLayout.NORTH);
+        danhSach.add(
+                taoDong(new JLabel("Mã NV / quầy / ngày:"), txtTim, loc, btnTai),
+                BorderLayout.NORTH);
         danhSach.add(GiaoDien.cuon(table), BorderLayout.CENTER);
-        JPanel thaoTac =
+
+        JPanel chanBang =
                 GiaoDien.doc(
-                        taoDong(btnMo, btnDong),
-                        GiaoDien.ghiChu("Nhân viên chỉ mở và đóng ca được phân công cho mình."));
-        add(GiaoDien.the("Lịch phân công", danhSach, thaoTac), BorderLayout.CENTER);
+                        GiaoDien.ghiChu(
+                                "Màn hình dành riêng cho Quản lý xếp lịch ca và phân quầy thu ngân."
+                                        + " Nhân viên tự kiểm đếm mở ca khi đăng nhập và kết ca tại"
+                                        + " mục Ca hiện tại."));
+        add(GiaoDien.the("Lịch phân công ca làm việc", danhSach, chanBang), BorderLayout.CENTER);
+
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         GiaoDien.trangTri(this);
-        for (JButton b : new JButton[] {btnPhan, btnXoa, btnMo, btnDong, btnTai, btnNgay})
+
+        for (JButton b : new JButton[] {btnPhan, btnXoa, btnTai, btnNgay}) {
             b.addActionListener(this);
-        boolean admin = "ADMIN".equals(tk.getQuyen());
-        btnPhan.setEnabled(admin);
-        btnXoa.setEnabled(admin);
-        nv.setEnabled(admin);
-        ca.setEnabled(admin);
-        btnNgay.setEnabled(admin);
-        ganPhimTat();
+        }
+        ganPhimTat(admin);
+        loadDataToTable();
+    }
+
+    public void taiDuLieu() {
         loadDataToTable();
     }
 
@@ -162,58 +205,104 @@ public class PhanCongCa_GUI extends JPanel implements ActionListener {
             CaLamViec caCu = (CaLamViec) ca.getSelectedItem();
             nv.removeAllItems();
             if ("ADMIN".equals(tk.getQuyen())) {
-                List<NhanVien> nhanVien = new NhanVien_DAO().getAllNhanVien();
+                List<NhanVien> nhanVien = new NhanVien_BUS().getAllNhanVien();
                 for (NhanVien n : nhanVien) {
+                    if ("Quản lý".equals(n.getVaiTro())) {
+                        continue;
+                    }
                     nv.addItem(n);
-                    if (nvCu != null && nvCu.getMaNhanVien().equals(n.getMaNhanVien()))
+                    if (nvCu != null && nvCu.getMaNhanVien().equals(n.getMaNhanVien())) {
                         nv.setSelectedItem(n);
+                    }
                 }
-            } else {
+                if (nv.getItemCount() == 0) {
+                    for (NhanVien n : nhanVien) {
+                        nv.addItem(n);
+                    }
+                }
+            } else if (tk.getNhanVien() != null) {
                 nv.addItem(tk.getNhanVien());
             }
+
             ca.removeAllItems();
-            for (CaLamViec c : new CaLamViec_DAO().getAllCaLamViec()) {
+            for (CaLamViec c : new CaLamViec_BUS().getAllCaLamViec()) {
                 ca.addItem(c);
-                if (caCu != null && caCu.getMaCa().equals(c.getMaCa())) ca.setSelectedItem(c);
+                if (caCu != null && caCu.getMaCa().equals(c.getMaCa())) {
+                    ca.setSelectedItem(c);
+                }
             }
+
             btnPhan.setEnabled(
                     "ADMIN".equals(tk.getQuyen())
                             && nv.getItemCount() > 0
                             && ca.getItemCount() > 0);
-            List<PhanCongCa> list = new PhanCongCa_DAO().getAllPhanCongCa(tk);
+
+            List<PhanCongCa> list = new PhanCongCa_BUS().getAllPhanCongCa(tk);
             ds = list;
             hienThi.clear();
+            String tuKhoa = txtTim.getText().trim().toLowerCase(Locale.ROOT);
             for (PhanCongCa a : list) {
-                if (!(a.getNhanVien().getMaNhanVien() + " " + a.getNgay())
-                        .contains(txtTim.getText().trim())) continue;
-                if (loc.getSelectedIndex() > 0 && !a.getTrangThai().equals(loc.getSelectedItem()))
+                String tenQuay = tenQuayHienThi(a.getMaQuay());
+                String hoTenNV =
+                        a.getNhanVien() == null || a.getNhanVien().getHoTen() == null
+                                ? ""
+                                : a.getNhanVien().getHoTen();
+                String maNV =
+                        a.getNhanVien() == null ? "" : String.valueOf(a.getNhanVien().getMaNhanVien());
+                String ngayVN = GiaoDien.ngayVN(a.getNgay());
+                String gopTim =
+                        (a.getMaPhanCong() + " " + maNV + " " + hoTenNV + " " + ngayVN + " " + a.getNgay() + " " + tenQuay)
+                                .toLowerCase(Locale.ROOT);
+                if (!tuKhoa.isEmpty() && !gopTim.contains(tuKhoa)) {
                     continue;
+                }
+                if (loc.getSelectedIndex() > 0 && !a.getTrangThai().equals(loc.getSelectedItem())) {
+                    continue;
+                }
                 hienThi.add(a);
+                String tenCa =
+                        a.getCaLamViec() == null
+                                ? ""
+                                : (a.getCaLamViec().getTenCa() == null
+                                                || a.getCaLamViec().getTenCa().isBlank()
+                                        ? a.getCaLamViec().getMaCa()
+                                        : (a.getCaLamViec().getMaCa()
+                                                + " - "
+                                                + a.getCaLamViec().getTenCa()));
                 model.addRow(
                         new Object[] {
                             a.getMaPhanCong(),
-                            a.getNhanVien().getMaNhanVien(),
-                            a.getNgay(),
-                            a.getCaLamViec().getMaCa(),
+                            maNV,
+                            hoTenNV,
+                            ngayVN,
+                            tenCa,
+                            tenQuay,
+                            a.getTrangThai(),
                             formatGia(a.getTienQuyDauCa()),
                             a.getGioDongCa() == null ? "" : formatGia(a.getTienMatThucDem()),
-                            a.getTrangThai(),
-                            a.getGioMoCa(),
-                            a.getGioDongCa(),
-                            a.getGhiChu()
+                            GiaoDien.ngayGioVN(a.getGioMoCa()),
+                            GiaoDien.ngayGioVN(a.getGioDongCa()),
+                            a.getGhiChu() == null ? "" : a.getGhiChu()
                         });
             }
+            GiaoDien.chinhCot(table);
         } catch (SQLException e) {
             e.printStackTrace();
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Lỗi tải dữ liệu SQL:\n" + e.getMessage(),
-                    "Lỗi SQL",
-                    JOptionPane.ERROR_MESSAGE);
+            if (isShowing()) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Lỗi tải dữ liệu SQL:\n" + e.getMessage(),
+                        "Lỗi SQL",
+                        JOptionPane.ERROR_MESSAGE);
+            }
         } catch (IllegalArgumentException e) {
             JOptionPane.showMessageDialog(
                     this, e.getMessage(), "Thông báo", JOptionPane.WARNING_MESSAGE);
         }
+    }
+
+    private static String tenQuayHienThi(String maQuay) {
+        return (maQuay == null || maQuay.trim().isEmpty()) ? "Không giữ két" : maQuay.trim();
     }
 
     @Override
@@ -224,58 +313,48 @@ public class PhanCongCa_GUI extends JPanel implements ActionListener {
                 chonNgay();
                 return;
             }
-            PhanCongCa_DAO dao = new PhanCongCa_DAO();
+            PhanCongCa_BUS bus = new PhanCongCa_BUS();
             if (o.equals(btnTai)) {
                 loadDataToTable();
                 return;
             }
             if (o.equals(btnPhan)) {
-                if (nv.getSelectedItem() == null)
-                    throw new IllegalArgumentException("Chưa có nhân viên trong SQL.");
-                if (ca.getSelectedItem() == null)
-                    throw new IllegalArgumentException("Chưa có ca trong SQL.");
-                dao.phanCong(
+                if (nv.getSelectedItem() == null) {
+                    throw new IllegalArgumentException("Chưa có nhân viên để phân công.");
+                }
+                if (ca.getSelectedItem() == null) {
+                    throw new IllegalArgumentException("Chưa có ca làm việc trong SQL.");
+                }
+                String chonQuay = (String) cboQuay.getSelectedItem();
+                String maQuay = "Không giữ két".equals(chonQuay) ? null : chonQuay;
+                bus.phanCong(
                         ((NhanVien) nv.getSelectedItem()).getMaNhanVien(),
                         ((CaLamViec) ca.getSelectedItem()).getMaCa(),
-                        LocalDate.parse(ngay.getText()),
-                        ghiChu.getText(),
+                        GiaoDien.docNgayVN(ngay.getText(), "Ngày làm việc"),
+                        maQuay,
+                        ghiChu.getText().trim(),
                         tk);
+                ghiChu.setText("");
                 loadDataToTable();
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Đã xếp lịch phân công ca thành công!",
+                        "Thông báo",
+                        JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
-            int i = table.getSelectedRow();
-            if (i < 0) throw new IllegalArgumentException("Chọn phân công ca.");
-            PhanCongCa a = hienThi.get(i);
             if (o.equals(btnXoa)) {
-                if (xacNhan(this, "Xóa phân công chưa mở?")) dao.xoa(a.getMaPhanCong(), tk);
-            } else if (o.equals(btnMo)) {
-                String tien =
-                        JOptionPane.showInputDialog(
-                                this, "Tiền quỹ đầu ca (số không phân cách):", "1000000");
-                if (tien != null) dao.moCa(a.getMaPhanCong(), InHoaDon.soTien(tien), tk);
-            } else if (o.equals(btnDong)) {
-                double lt = dao.tienLyThuyet(a.getMaPhanCong(), tk);
-                String dem =
-                        JOptionPane.showInputDialog(
-                                this,
-                                "Quỹ lý thuyết: " + formatGia(lt) + " VND. Nhập tiền thực đếm:");
-                if (dem == null) return;
-                double thuc = InHoaDon.soTien(dem);
-                String lyDo = ghiChu.getText();
-                if (InHoaDon.soSanhTien(thuc, lt) != 0) {
-                    lyDo =
-                            JOptionPane.showInputDialog(
-                                    this,
-                                    "Chênh lệch "
-                                            + formatGia(InHoaDon.tron(thuc - lt))
-                                            + ". Nhập giải trình:");
-                    if (lyDo == null) return;
+                int i = table.getSelectedRow();
+                if (i < 0 || i >= hienThi.size()) {
+                    throw new IllegalArgumentException("Vui lòng chọn dòng phân công cần xóa.");
                 }
-                if (xacNhan(this, "Đóng ca? Sau khi đóng không được sửa."))
-                    dao.dongCa(a.getMaPhanCong(), thuc, lyDo, tk);
+                PhanCongCa a = hienThi.get(i);
+                if (xacNhan(this, "Xóa phân công chưa mở (" + a.getMaPhanCong() + ")?")) {
+                    bus.xoa(a.getMaPhanCong(), tk);
+                    loadDataToTable();
+                }
             }
-            loadDataToTable();
-        } catch (java.sql.SQLException ex) {
+        } catch (SQLException ex) {
             ex.printStackTrace();
             JOptionPane.showMessageDialog(
                     this, "Lỗi SQL:\n" + ex.getMessage(), "Lỗi SQL", JOptionPane.ERROR_MESSAGE);
@@ -286,7 +365,7 @@ public class PhanCongCa_GUI extends JPanel implements ActionListener {
 
     /** Lịch chọn ngày bằng Swing sẵn có, không cần thêm thư viện. */
     private void chonNgay() {
-        LocalDate dangChon = LocalDate.parse(ngay.getText());
+        LocalDate dangChon = GiaoDien.docNgayVN(ngay.getText(), "Ngày làm việc");
         YearMonth[] thang = {
             YearMonth.from(dangChon.isBefore(LocalDate.now()) ? LocalDate.now() : dangChon)
         };
@@ -336,7 +415,7 @@ public class PhanCongCa_GUI extends JPanel implements ActionListener {
                 });
         homNay.addActionListener(
                 e -> {
-                    ngay.setText(LocalDate.now().toString());
+                    ngay.setText(GiaoDien.ngayVN(LocalDate.now()));
                     lich.dispose();
                 });
         huy.addActionListener(e -> lich.dispose());
@@ -349,8 +428,8 @@ public class PhanCongCa_GUI extends JPanel implements ActionListener {
         lich.getRootPane()
                 .registerKeyboardAction(
                         e -> lich.dispose(),
-                        javax.swing.KeyStroke.getKeyStroke("ESCAPE"),
-                        javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+                        KeyStroke.getKeyStroke("ESCAPE"),
+                        JComponent.WHEN_IN_FOCUSED_WINDOW);
         lich.setVisible(true);
     }
 
@@ -373,11 +452,11 @@ public class PhanCongCa_GUI extends JPanel implements ActionListener {
                     giaTri.equals(dangChon)
                             ? GiaoDien.nutChinh(String.valueOf(soNgay))
                             : taoNut(String.valueOf(soNgay));
-            nut.setToolTipText(giaTri.toString());
+            nut.setToolTipText(GiaoDien.ngayVN(giaTri));
             nut.setEnabled(!giaTri.isBefore(LocalDate.now()));
             nut.addActionListener(
                     e -> {
-                        ngay.setText(giaTri.toString());
+                        ngay.setText(GiaoDien.ngayVN(giaTri));
                         lich.dispose();
                     });
             luoi.add(nut);
@@ -390,23 +469,18 @@ public class PhanCongCa_GUI extends JPanel implements ActionListener {
         txtTim.setText("");
         loc.setSelectedIndex(0);
         loadDataToTable();
-        for (int i = 0; i < model.getRowCount(); i++)
+        for (int i = 0; i < model.getRowCount(); i++) {
             if (maCanChon.equals(model.getValueAt(i, 0))) {
                 table.setRowSelectionInterval(i, i);
                 table.scrollRectToVisible(table.getCellRect(i, 0, true));
                 return;
             }
-    }
-
-    public void moCaDaChon() {
-        if (table.getSelectedRow() >= 0) btnMo.doClick();
+        }
     }
 
     private String formatGia(double gia) {
-        java.text.DecimalFormat df =
-                new java.text.DecimalFormat(
-                        "#,##0.##",
-                        java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US));
+        DecimalFormat df =
+                new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.US));
         return df.format(gia);
     }
 
@@ -436,18 +510,13 @@ public class PhanCongCa_GUI extends JPanel implements ActionListener {
         return GiaoDien.nut(t);
     }
 
-    private JLabel taoTieuDe(String t) {
-        return GiaoDien.tieuDe(t);
-    }
-
     private boolean xacNhan(Component c, String s) {
         return JOptionPane.showConfirmDialog(c, s, "Xác nhận", JOptionPane.YES_NO_OPTION)
                 == JOptionPane.YES_OPTION;
     }
 
-    private void ganPhimTat() {
-        GiaoDien.phimTatChuan(this, null, btnPhan, btnXoa, btnTai, txtTim);
-        GiaoDien.phimTat(this, "F6", btnMo);
-        GiaoDien.phimTat(this, "F7", btnDong);
+    private void ganPhimTat(boolean admin) {
+        GiaoDien.phimTatChuan(
+                this, null, admin ? btnPhan : null, admin ? btnXoa : null, btnTai, txtTim);
     }
 }

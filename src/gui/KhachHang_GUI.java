@@ -1,8 +1,6 @@
 package gui;
 
-import connectDB.ConnectDB;
-
-import dao.KhachHang_DAO;
+import bus.KhachHang_BUS;
 
 import entity.KhachHang;
 import entity.TaiKhoan;
@@ -10,15 +8,16 @@ import entity.TaiKhoan;
 import until.GiaoDien;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.Dimension;
-import java.awt.Frame;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -28,22 +27,18 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 
 public class KhachHang_GUI extends JPanel implements ActionListener {
-    // Màu dùng chung được khai báo ở đầu lớp.
-    private static final Color PRIMARY = GiaoDien.PRIMARY,
-            DARK = GiaoDien.DARK,
-            BACKGROUND = GiaoDien.BACKGROUND,
-            SURFACE = GiaoDien.SURFACE,
-            TEXT = GiaoDien.TEXT,
-            BORDER = GiaoDien.BORDER,
-            ERROR = GiaoDien.ERROR;
+    private static final long serialVersionUID = 1L;
 
     private final TaiKhoan tk;
-    private final KhachHang_DAO dao = new KhachHang_DAO();
+    private final KhachHang_BUS bus = new KhachHang_BUS();
     private List<KhachHang> danhSach = new ArrayList<>(), hienThi = new ArrayList<>();
     private String maCu;
+    private boolean dangDatLaiBoLoc;
     private final JTextField maKhachHang = new JTextField(14);
     private final JTextField hoTen = new JTextField(14);
     private final JTextField soDienThoai = new JTextField(14);
@@ -67,6 +62,9 @@ public class KhachHang_GUI extends JPanel implements ActionListener {
         this.tk = tk;
         maKhachHang.setEditable(false);
         maKhachHang.setToolTipText("Mã tự sinh khi tạo mới");
+        txtTim.setToolTipText("Gõ mã KH, họ tên, SĐT, địa chỉ hoặc email để lọc tự động");
+        diemTu.setToolTipText("Điểm tích lũy tối thiểu (số nguyên không âm)");
+        diemDen.setToolTipText("Điểm tích lũy tối đa (số nguyên không âm)");
         GiaoDien.boCuc(this);
 
         JPanel form =
@@ -89,24 +87,51 @@ public class KhachHang_GUI extends JPanel implements ActionListener {
                         taoDong(btnMoi, btnLuu, btnXoa, btnTai));
         JPanel loc =
                 GiaoDien.form(3, "Mã / tên / SĐT", txtTim, "Điểm từ", diemTu, "Điểm đến", diemDen);
-        JPanel danhSach = new JPanel(new BorderLayout(0, 12));
-        danhSach.setOpaque(false);
-        danhSach.add(GiaoDien.doc(loc, taoDong(btnTim, lblSoLuong)), BorderLayout.NORTH);
-        danhSach.add(GiaoDien.cuon(table), BorderLayout.CENTER);
-        JPanel phai = GiaoDien.the("Danh sách khách hàng", danhSach, taoDong(btnLichSu));
+        JPanel danhSachPanel = new JPanel(new BorderLayout(0, 12));
+        danhSachPanel.setOpaque(false);
+        danhSachPanel.add(GiaoDien.doc(loc, taoDong(btnTim, lblSoLuong)), BorderLayout.NORTH);
+        danhSachPanel.add(GiaoDien.cuon(table), BorderLayout.CENTER);
+        JPanel phai = GiaoDien.the("Danh sách khách hàng", danhSachPanel, taoDong(btnLichSu));
         trai.setMinimumSize(new Dimension(340, 180));
         phai.setMinimumSize(new Dimension(400, 180));
         add(
                 GiaoDien.tach(javax.swing.JSplitPane.HORIZONTAL_SPLIT, trai, phai, .40),
                 BorderLayout.CENTER);
-        btnLichSu.addActionListener(this);
+
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         GiaoDien.trangTri(this);
+
+        btnLichSu.addActionListener(this);
         btnMoi.addActionListener(this);
         btnLuu.addActionListener(this);
         btnXoa.addActionListener(this);
         btnTim.addActionListener(this);
         btnTai.addActionListener(this);
         txtTim.addActionListener(this);
+        diemTu.addActionListener(this);
+        diemDen.addActionListener(this);
+
+        DocumentListener autoLoc =
+                new DocumentListener() {
+                    @Override
+                    public void insertUpdate(DocumentEvent e) {
+                        if (!dangDatLaiBoLoc) locBangTaiCho(false);
+                    }
+
+                    @Override
+                    public void removeUpdate(DocumentEvent e) {
+                        if (!dangDatLaiBoLoc) locBangTaiCho(false);
+                    }
+
+                    @Override
+                    public void changedUpdate(DocumentEvent e) {
+                        if (!dangDatLaiBoLoc) locBangTaiCho(false);
+                    }
+                };
+        txtTim.getDocument().addDocumentListener(autoLoc);
+        diemTu.getDocument().addDocumentListener(autoLoc);
+        diemDen.getDocument().addDocumentListener(autoLoc);
+
         table.getSelectionModel()
                 .addListSelectionListener(
                         e -> {
@@ -116,53 +141,11 @@ public class KhachHang_GUI extends JPanel implements ActionListener {
         loadDataToTable();
     }
 
-    private void loadDataToTable() {
-        model.setRowCount(0);
-        hienThi.clear();
+    public void loadDataToTable() {
         try {
-            if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-                ConnectDB.getInstance().connect();
-            }
-
-            List<KhachHang> list = dao.getAllKhachHang();
-            danhSach = list;
-
-            if (!diemTu.getText().isBlank()
-                    && !diemDen.getText().isBlank()
-                    && Integer.parseInt(diemTu.getText()) > Integer.parseInt(diemDen.getText()))
-                throw new IllegalArgumentException("Điểm từ không được lớn hơn điểm đến.");
-            String tim = txtTim.getText().trim().toLowerCase(java.util.Locale.ROOT);
-            for (KhachHang sp : list) {
-                String noiDung =
-                        (sp.getMaKhachHang()
-                                        + " "
-                                        + sp.getHoTen()
-                                        + " "
-                                        + sp.getSoDienThoai()
-                                        + " "
-                                        + sp.getDiaChi()
-                                        + " "
-                                        + sp.getEmail())
-                                .toLowerCase(java.util.Locale.ROOT);
-                if (!noiDung.contains(tim)) continue;
-                if (!diemTu.getText().isBlank()
-                        && sp.getDiemTichLuy() < Integer.parseInt(diemTu.getText())) continue;
-                if (!diemDen.getText().isBlank()
-                        && sp.getDiemTichLuy() > Integer.parseInt(diemDen.getText())) continue;
-                hienThi.add(sp);
-                model.addRow(
-                        new Object[] {
-                            sp.getMaKhachHang(),
-                            sp.getHoTen(),
-                            sp.getSoDienThoai(),
-                            sp.getDiaChi(),
-                            sp.getEmail(),
-                            sp.getDiemTichLuy()
-                        });
-            }
-            lblSoLuong.setText("Tổng: " + hienThi.size() + " bản ghi");
+            danhSach = bus.getAllKhachHang();
+            locBangTaiCho(true);
             if (maCu == null) hienMaTiepTheo();
-
         } catch (SQLException e) {
             e.printStackTrace();
             JOptionPane.showMessageDialog(
@@ -170,29 +153,105 @@ public class KhachHang_GUI extends JPanel implements ActionListener {
                     "Lỗi tải dữ liệu SQL:\n" + e.getMessage(),
                     "Lỗi SQL",
                     JOptionPane.ERROR_MESSAGE);
-        } catch (IllegalArgumentException e) {
-            JOptionPane.showMessageDialog(
-                    this, e.getMessage(), "Thông báo", JOptionPane.WARNING_MESSAGE);
         }
     }
 
-    private void chonDong() {
+    private void locBangTaiCho(boolean baoLoiNhap) {
+        Integer minDiem = null;
+        Integer maxDiem = null;
+        try {
+            String tuTxt = diemTu.getText().trim();
+            String denTxt = diemDen.getText().trim();
+            if (!tuTxt.isEmpty()) {
+                minDiem = Integer.valueOf(Integer.parseInt(tuTxt));
+                if (minDiem.intValue() < 0) {
+                    throw new IllegalArgumentException("Điểm từ không được âm.");
+                }
+            }
+            if (!denTxt.isEmpty()) {
+                maxDiem = Integer.valueOf(Integer.parseInt(denTxt));
+                if (maxDiem.intValue() < 0) {
+                    throw new IllegalArgumentException("Điểm đến không được âm.");
+                }
+            }
+            if (minDiem != null && maxDiem != null && minDiem.intValue() > maxDiem.intValue()) {
+                throw new IllegalArgumentException("Điểm từ không được lớn hơn điểm đến.");
+            }
+        } catch (NumberFormatException ex) {
+            if (baoLoiNhap) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Khoảng điểm lọc phải là số nguyên (ví dụ: 0, 50, 200).",
+                        "Thông báo",
+                        JOptionPane.WARNING_MESSAGE);
+            }
+            return;
+        } catch (IllegalArgumentException ex) {
+            if (baoLoiNhap) {
+                JOptionPane.showMessageDialog(
+                        this, ex.getMessage(), "Thông báo", JOptionPane.WARNING_MESSAGE);
+            }
+            return;
+        }
+
+        model.setRowCount(0);
+        hienThi.clear();
+        String tim = txtTim.getText().trim().toLowerCase(Locale.ROOT);
+        for (int i = 0; i < danhSach.size(); i++) {
+            KhachHang kh = danhSach.get(i);
+            String diaChiTxt = kh.getDiaChi() == null ? "" : kh.getDiaChi();
+            String emailTxt = kh.getEmail() == null ? "" : kh.getEmail();
+            String noiDung =
+                    (kh.getMaKhachHang()
+                                    + " "
+                                    + kh.getHoTen()
+                                    + " "
+                                    + kh.getSoDienThoai()
+                                    + " "
+                                    + diaChiTxt
+                                    + " "
+                                    + emailTxt)
+                            .toLowerCase(Locale.ROOT);
+            if (!noiDung.contains(tim)) continue;
+            if (minDiem != null && kh.getDiemTichLuy() < minDiem.intValue()) continue;
+            if (maxDiem != null && kh.getDiemTichLuy() > maxDiem.intValue()) continue;
+            hienThi.add(kh);
+            model.addRow(
+                    new Object[] {
+                        kh.getMaKhachHang(),
+                        kh.getHoTen(),
+                        kh.getSoDienThoai(),
+                        diaChiTxt,
+                        emailTxt,
+                        kh.getDiemTichLuy()
+                    });
+        }
+        lblSoLuong.setText("Tổng: " + hienThi.size() + " bản ghi");
+    }
+
+    private KhachHang khachDangChon() {
         int i = table.getSelectedRow();
-        if (i < 0 || i >= hienThi.size()) return;
-        KhachHang sp = hienThi.get(i);
-        maCu = sp.getMaKhachHang();
+        if (i < 0) return null;
+        int modelRow = table.convertRowIndexToModel(i);
+        return (modelRow >= 0 && modelRow < hienThi.size()) ? hienThi.get(modelRow) : null;
+    }
+
+    private void chonDong() {
+        KhachHang kh = khachDangChon();
+        if (kh == null) return;
+        maCu = kh.getMaKhachHang();
         maKhachHang.setEditable(false);
-        maKhachHang.setText(String.valueOf(sp.getMaKhachHang()));
-        hoTen.setText(String.valueOf(sp.getHoTen()));
-        soDienThoai.setText(String.valueOf(sp.getSoDienThoai()));
-        diaChi.setText(String.valueOf(sp.getDiaChi()));
-        email.setText(String.valueOf(sp.getEmail()));
+        maKhachHang.setText(kh.getMaKhachHang() == null ? "" : kh.getMaKhachHang());
+        hoTen.setText(kh.getHoTen() == null ? "" : kh.getHoTen());
+        soDienThoai.setText(kh.getSoDienThoai() == null ? "" : kh.getSoDienThoai());
+        diaChi.setText(kh.getDiaChi() == null ? "" : kh.getDiaChi());
+        email.setText(kh.getEmail() == null ? "" : kh.getEmail());
     }
 
     private void hienMaTiepTheo() {
         maKhachHang.setEditable(false);
         try {
-            maKhachHang.setText(dao.layMaTiepTheo());
+            maKhachHang.setText(bus.layMaTiepTheo());
             maKhachHang.setToolTipText("Mã tự sinh khi tạo mới");
         } catch (SQLException e) {
             maKhachHang.setText("");
@@ -213,20 +272,24 @@ public class KhachHang_GUI extends JPanel implements ActionListener {
     }
 
     private void luu() throws Exception {
-        KhachHang sp = new KhachHang();
-        sp.setMaKhachHang(maCu);
-        kiemTraRong(hoTen.getText().trim(), "Họ tên");
-        sp.setHoTen(hoTen.getText().trim());
-        kiemTraRong(soDienThoai.getText().trim(), "Số điện thoại");
-        sp.setSoDienThoai(soDienThoai.getText().trim());
-        sp.setDiaChi(diaChi.getText().trim());
-        sp.setEmail(email.getText().trim());
-        kiemTraSDT(soDienThoai.getText());
+        KhachHang kh = new KhachHang();
+        kh.setMaKhachHang(maCu);
+        String tenTrim = hoTen.getText().trim();
+        String sdtTrim = soDienThoai.getText().trim();
+        kiemTraRong(tenTrim, "Họ tên");
+        kiemTraRong(sdtTrim, "Số điện thoại");
+        kiemTraSDT(sdtTrim);
+        kh.setHoTen(tenTrim);
+        kh.setSoDienThoai(sdtTrim);
+        kh.setDiaChi(diaChi.getText().trim());
+        kh.setEmail(email.getText().trim());
         if (maCu == null) {
-            dao.insertKhachHang(sp, tk);
-            JOptionPane.showMessageDialog(this, "Đã thêm khách hàng " + sp.getMaKhachHang() + ".");
+            bus.insertKhachHang(kh, tk);
+            JOptionPane.showMessageDialog(this, "Đã thêm khách hàng " + kh.getMaKhachHang() + ".");
         } else {
-            dao.updateKhachHang(sp, tk);
+            bus.updateKhachHang(kh, tk);
+            JOptionPane.showMessageDialog(
+                    this, "Đã cập nhật thông tin khách hàng " + kh.getMaKhachHang() + ".");
         }
         taoMoi();
         loadDataToTable();
@@ -236,35 +299,50 @@ public class KhachHang_GUI extends JPanel implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         Object o = e.getSource();
         try {
-            if (o.equals(btnMoi)) taoMoi();
-            else if (o.equals(btnLuu)) luu();
-            else if (o.equals(btnTim) || o.equals(txtTim)) loadDataToTable();
-            else if (o.equals(btnTai)) {
-                txtTim.setText("");
-                diemTu.setText("");
-                diemDen.setText("");
+            if (o.equals(btnMoi)) {
+                taoMoi();
+            } else if (o.equals(btnLuu)) {
+                luu();
+            } else if (o.equals(btnTim) || o.equals(txtTim) || o.equals(diemTu) || o.equals(diemDen)) {
+                locBangTaiCho(true);
+            } else if (o.equals(btnTai)) {
+                dangDatLaiBoLoc = true;
+                try {
+                    txtTim.setText("");
+                    diemTu.setText("");
+                    diemDen.setText("");
+                } finally {
+                    dangDatLaiBoLoc = false;
+                }
                 loadDataToTable();
             } else if (o.equals(btnXoa)) {
                 if (maCu == null) throw new IllegalArgumentException("Chọn dòng cần xóa.");
-                if (xacNhan(this, "Xóa dữ liệu chưa có liên kết?")) {
-                    dao.deleteKhachHang(maCu, tk);
+                if (xacNhan(this, "Xóa khách hàng " + maCu + " (chỉ xóa được khi chưa có hóa đơn)?")) {
+                    bus.deleteKhachHang(maCu, tk);
                     taoMoi();
                     loadDataToTable();
                 }
             } else if (o.equals(btnLichSu)) {
-                if (table.getSelectedRow() < 0)
-                    throw new IllegalArgumentException("Chọn khách hàng.");
+                KhachHang khChon = khachDangChon();
+                if (khChon == null) {
+                    throw new IllegalArgumentException("Chọn khách hàng trong bảng để xem lịch sử.");
+                }
+                Window chuSoHuu = SwingUtilities.getWindowAncestor(this);
                 JDialog d =
                         new JDialog(
-                                (Frame) SwingUtilities.getWindowAncestor(this),
-                                "Lịch sử mua hàng",
-                                true);
-                d.add(new HoaDon_GUI(tk, null, soDienThoai.getText()));
+                                chuSoHuu,
+                                "Lịch sử mua hàng — "
+                                        + khChon.getMaKhachHang()
+                                        + " · "
+                                        + khChon.getHoTen(),
+                                Dialog.ModalityType.APPLICATION_MODAL);
+                d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+                d.add(new HoaDon_GUI(tk, null, khChon.getSoDienThoai()));
                 d.setSize(1050, 650);
                 d.setLocationRelativeTo(this);
                 d.setVisible(true);
             }
-        } catch (java.sql.SQLException ex) {
+        } catch (SQLException ex) {
             ex.printStackTrace();
             JOptionPane.showMessageDialog(
                     this, "Lỗi SQL:\n" + ex.getMessage(), "Lỗi SQL", JOptionPane.ERROR_MESSAGE);
@@ -300,17 +378,15 @@ public class KhachHang_GUI extends JPanel implements ActionListener {
     }
 
     private void kiemTraRong(String s, String ten) {
-        if (s == null || s.trim().isEmpty())
-            throw new IllegalArgumentException("Vui lòng nhập " + ten);
+        if (s == null || s.trim().isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập " + ten + ".");
+        }
     }
 
     private void kiemTraSDT(String s) {
-        if (s == null || !s.matches("0\\d{9}"))
+        if (s == null || !s.trim().matches("^0\\d{9}$")) {
             throw new IllegalArgumentException("SĐT phải gồm 10 chữ số, bắt đầu bằng 0.");
-    }
-
-    private JLabel taoTieuDe(String t) {
-        return GiaoDien.tieuDe(t);
+        }
     }
 
     private boolean xacNhan(Component c, String s) {

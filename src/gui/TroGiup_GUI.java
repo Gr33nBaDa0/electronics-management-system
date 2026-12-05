@@ -9,9 +9,9 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Insets;
 import java.text.Normalizer;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
@@ -29,32 +29,35 @@ import javax.swing.event.DocumentListener;
 
 /** Hướng dẫn thao tác; chỉ đọc nội dung, không truy cập hoặc thay đổi dữ liệu. */
 public class TroGiup_GUI extends JPanel implements DocumentListener {
+    private static final long serialVersionUID = 1L;
     private static final Color PRIMARY = GiaoDien.PRIMARY,
-            BACKGROUND = GiaoDien.BACKGROUND,
             SURFACE = GiaoDien.SURFACE,
             TEXT = GiaoDien.TEXT,
             MUTED = GiaoDien.MUTED;
 
-    private final Map<String, String> huongDan = new LinkedHashMap<>();
+    private final List<String[]> huongDan = new ArrayList<>();
     private final DefaultListModel<String> model = new DefaultListModel<>();
     private final JList<String> danhMuc = new JList<>(model);
     private final JTextField tim = new JTextField(18);
     private final JButton btnBoLoc = GiaoDien.nut("Bỏ lọc");
     private final JLabel lblSoMuc = new JLabel(), lblChuDe = new JLabel();
     private final JTextArea noiDung = new JTextArea();
+    private boolean dangLoc;
 
     public TroGiup_GUI(TaiKhoan tk) {
         boolean quanLy = tk != null && "ADMIN".equals(tk.getQuyen());
         taoHuongDan(quanLy);
         GiaoDien.boCuc(this);
 
-        JPanel dau = GiaoDien.doc(
-                GiaoDien.tieuDe("Hướng dẫn sử dụng GreenSmart"),
-                GiaoDien.ghiChu("Chọn công việc bên trái để xem từng bước. Bạn đang xem hướng dẫn cho "
-                        + (quanLy ? "Quản lý." : "Bán hàng.")));
+        JPanel dau =
+                GiaoDien.doc(
+                        GiaoDien.ghiChu(
+                                "Chọn công việc bên trái để xem từng bước. Bạn đang xem hướng dẫn cho "
+                                        + (quanLy ? "Quản lý (ADMIN)." : "Nhân viên bán hàng (BAN_HANG).")));
         add(dau, BorderLayout.NORTH);
 
-        tim.setToolTipText("Tìm theo nội dung, ví dụ: mở ca, QR, in hóa đơn. Có thể gõ không dấu.");
+        tim.setToolTipText(
+                "Tìm theo nội dung, ví dụ: bill, mệnh giá, mã vạch, trả góp, CSV, Serial, Jasper. Có thể gõ không dấu.");
         JPanel timKiem = new JPanel(new BorderLayout(6, 6));
         timKiem.setOpaque(false);
         timKiem.add(new JLabel("Tìm hướng dẫn"), BorderLayout.NORTH);
@@ -69,7 +72,7 @@ public class TroGiup_GUI extends JPanel implements DocumentListener {
         trai.add(timKiem, BorderLayout.NORTH);
         trai.add(GiaoDien.cuon(danhMuc), BorderLayout.CENTER);
         trai.add(lblSoMuc, BorderLayout.SOUTH);
-        trai.setMinimumSize(new Dimension(270, 200));
+        trai.setMinimumSize(new Dimension(280, 200));
 
         noiDung.setEditable(false);
         noiDung.setLineWrap(true);
@@ -83,15 +86,13 @@ public class TroGiup_GUI extends JPanel implements DocumentListener {
         phai.setBorder(BorderFactory.createEmptyBorder(18, 22, 14, 18));
         phai.add(lblChuDe, BorderLayout.NORTH);
         phai.add(cuon, BorderLayout.CENTER);
-        phai.add(GiaoDien.ghiChu("Ctrl+F: tìm hướng dẫn · F1: mở Trợ giúp · Shift+F1: bảng phím tắt"), BorderLayout.SOUTH);
+        phai.add(
+                GiaoDien.ghiChu(
+                        "Ctrl+F: tìm hướng dẫn · F1: mở Trợ giúp · Shift+F1: bảng phím tắt"),
+                BorderLayout.SOUTH);
         phai.setMinimumSize(new Dimension(380, 200));
 
-        JSplitPane chia = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, trai, phai);
-        chia.setResizeWeight(0);
-        chia.setDividerLocation(330);
-        chia.setDividerSize(10);
-        chia.setBorder(null);
-        chia.setBackground(BACKGROUND);
+        JSplitPane chia = GiaoDien.tach(JSplitPane.HORIZONTAL_SPLIT, trai, phai, 0.32);
         add(chia, BorderLayout.CENTER);
         GiaoDien.trangTri(this);
         lblChuDe.setFont(GiaoDien.phong(Font.BOLD, 21));
@@ -110,209 +111,229 @@ public class TroGiup_GUI extends JPanel implements DocumentListener {
         noiDung.getAccessibleContext().setAccessibleName("Các bước thao tác");
 
         tim.getDocument().addDocumentListener(this);
-        btnBoLoc.addActionListener(e -> {
-            tim.setText("");
-            locChuDe();
-            tim.requestFocusInWindow();
-        });
-        danhMuc.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) hienChuDe();
-        });
-        GiaoDien.phimTat(this, "ctrl F", () -> {
-            tim.requestFocusInWindow();
-            tim.selectAll();
-        });
+        btnBoLoc.addActionListener(
+                e -> {
+                    tim.setText("");
+                    locChuDe();
+                    tim.requestFocusInWindow();
+                });
+        danhMuc.addListSelectionListener(
+                e -> {
+                    if (!dangLoc && !e.getValueIsAdjusting()) hienChuDe();
+                });
+        GiaoDien.phimTat(
+                this,
+                "ctrl F",
+                () -> {
+                    tim.requestFocusInWindow();
+                    tim.selectAll();
+                });
         locChuDe();
     }
 
     private void them(String ten, String... dong) {
-        huongDan.put(ten, String.join("\n\n", dong));
+        huongDan.add(new String[] {ten, String.join("\n\n", dong)});
     }
 
     private void taoHuongDan(boolean quanLy) {
-        them("Bắt đầu sử dụng",
-                "MỞ Ở ĐÂU: Đăng nhập → Dashboard.",
-                "1. Đăng nhập bằng tài khoản được cấp. Tên người dùng và vai trò hiển thị trên thanh menu bên trái.",
-                quanLy ? "2. Trên Dashboard quản lý, xem phiếu chờ duyệt, ca cần xử lý và sản phẩm cần chú ý trước khi mở từng chức năng."
-                        : "2. Trên Dashboard nhân viên, xem lịch ca, trạng thái ca, hóa đơn đang xử lý và sản phẩm cần chú ý.",
-                "3. Trước khi bán hàng, mở đúng ca được phân công cho mình. Nếu chưa có lịch ca, liên hệ Quản lý để được phân công.",
-                "4. Chọn chức năng ở menu bên trái. Khi cần hướng dẫn, bấm Trợ giúp ở cuối menu hoặc nhấn F1.",
-                "CÁCH ĐỌC: Chọn tên công việc bên trái. Ô Tìm hướng dẫn nhận cả từ có dấu và không dấu, ví dụ: mo ca, QR, VAT, in hoa don.");
-        them("Mở ca làm việc",
-                "MỞ Ở ĐÂU: Menu Ca làm việc hoặc nút Mở ca trên Dashboard nhân viên.",
-                "1. Trong Ca làm việc, bấm Tải lại / lọc. Có thể nhập mã nhân viên hoặc ngày yyyy-MM-dd vào ô Mã NV / ngày.",
-                "2. Chọn dòng phân công của chính mình, đúng ngày làm việc, có trạng thái Chưa mở.",
-                "3. Bấm Mở ca, nhập tiền quỹ đầu ca bằng số không phân cách, ví dụ 1000000. Nhập 0 nếu thực tế không có tiền quỹ đầu.",
-                "4. Xác nhận và kiểm tra dòng chuyển sang Đang mở. Sau đó mở Bán hàng POS để lập hóa đơn.",
-                "NẾU CHƯA MỞ ĐƯỢC: Khi được báo còn ca đang mở, chọn bộ lọc Đang mở và kiểm tra cả các ca ngày trước. Đối soát / đóng ca cũ của mình trước khi mở ca mới. Không có phân công thì liên hệ Quản lý.");
-        them("Đối soát và đóng ca",
-                "MỞ Ở ĐÂU: Menu Ca làm việc.",
-                "1. Hoàn thành các giao dịch trong ca, kiểm đếm tiền mặt thực tế tại quầy.",
-                "2. Chọn dòng ca của mình đang Đang mở, bấm Đối soát / đóng ca.",
-                "3. Đọc quỹ lý thuyết được hiển thị và nhập số tiền thực đếm. Tiền chuyển khoản không được tính là tiền mặt trong két.",
-                "4. Nếu có chênh lệch, nhập giải trình theo yêu cầu. Kiểm tra lại rồi xác nhận đóng ca.",
-                "KẾT QUẢ: Ca chuyển sang Đã đóng và không tiếp tục sửa giao dịch của ca đó. Mở ca được phân công tiếp theo trước khi bán tiếp.");
-        them("Bán hàng và giỏ hàng",
-                "MỞ Ở ĐÂU: Menu Bán hàng POS. Cần có ca của mình đang mở.",
-                "1. Nhập mã hoặc tên sản phẩm vào ô tìm kiếm. Bấm + Thêm trên thẻ; ở chế độ Xem bảng có thể bấm đúp sản phẩm.",
-                "2. Trong giỏ, dùng nút − / + để đổi số lượng, nút × để bỏ một dòng. Kiểm tra số lượng và tồn trước khi thanh toán.",
-                "3. Tìm khách bằng số điện thoại và chọn đúng khách; để Khách vãng lai nếu khách không cung cấp thông tin. Chọn khuyến mãi và điểm sử dụng nếu có.",
-                "4. Kiểm tra tiền hàng, giảm khuyến mãi, tiền quy đổi điểm, VAT và tổng thanh toán.",
-                "5. Bấm Lưu đơn nếu chưa thanh toán; hoặc Tiền mặt · F9 / QR · F10 để mở hộp thanh toán.",
-                "LƯU Ý: Lưu đơn chỉ tạo hóa đơn Chưa thanh toán. Bấm Đơn mới sẽ bỏ giỏ chưa lưu; lưu đơn cần giữ trước khi tạo đơn khác.");
-        them("Khách hàng và điểm",
-                "MỞ Ở ĐÂU: Menu Khách hàng; chọn khách trên Bán hàng POS khi bán.",
-                "1. Nhập tên hoặc số điện thoại rồi bấm Tìm để kiểm tra khách đã có trong danh sách.",
-                "2. Khi thêm khách, bấm Tạo mới, nhập thông tin và bấm Lưu. Mã khách tự hiện; không tự nhập mã khác. Số điện thoại phải hợp lệ và không trùng khách khác.",
-                "3. Muốn sửa, chọn khách trong bảng, cập nhật thông tin và bấm Lưu. Dùng Lịch sử mua để tra hóa đơn của khách.",
-                "4. Tại POS, chọn đúng khách trước khi nhập Điểm sử dụng. Nhập số điểm, không nhập số tiền; app kiểm tra số dư và giới hạn được dùng.",
-                "KẾT QUẢ: Điểm chỉ được điều chỉnh khi thanh toán hoặc hoàn tất đổi trả. Không sửa trực tiếp số dư điểm trong thông tin khách.");
-        them("Thanh toán tiền mặt",
-                "MỞ Ở ĐÂU: Bán hàng POS → Tiền mặt · F9.",
-                "1. Kiểm tra giỏ hàng, khách, khuyến mãi, điểm và tổng tiền trước khi bấm Tiền mặt · F9.",
-                "2. Trong hộp Thanh toán, chọn Tiền mặt và nhập Tiền khách đưa, ví dụ 1000000. Kiểm tra thông báo còn thiếu hoặc tiền trả lại.",
-                "3. Khi đã nhận đủ tiền, bấm Thanh toán & xuất hóa đơn. Một lần bấm hoàn tất giao dịch và tạo PDF.",
-                "4. Trả tiền thừa cho khách theo số app hiển thị. PDF tự lưu tại D:\\HoaDonGreenSmart và được mở để xem.",
-                "NẾU LỖI XUẤT PDF: Nếu thông báo đã thanh toán thành công, vào Hóa đơn để In hóa đơn lại. Không thực hiện thanh toán thêm lần nữa để lấy PDF.");
-        them("Thanh toán bằng QR",
-                "MỞ Ở ĐÂU: Bán hàng POS → QR · F10.",
-                "1. Kiểm tra tổng tiền và mở hộp Thanh toán, chọn Chuyển khoản QR nếu cần.",
-                "2. Bấm Hiện QR, mời khách quét mã và đối chiếu số tiền, ngân hàng, tài khoản nhận tiền của cửa hàng.",
-                "3. Kiểm tra tiền đã vào tài khoản cửa hàng. Chỉ khi đã nhận tiền, bấm XÁC NHẬN: TÔI ĐÃ NHẬN TIỀN. App hoàn tất thanh toán và xuất PDF.",
-                "4. Nếu dùng nút Thanh toán & xuất hóa đơn ở hộp thanh toán chính, phải đánh dấu Đã kiểm tra tiền chuyển khoản vào tài khoản cửa hàng sau khi kiểm tra thực tế.",
-                "LƯU Ý: Hiện QR không tự xác minh giao dịch ngân hàng. Đóng hộp QR / Đóng / để sau thì chưa ghi nhận đã thanh toán.",
-                "NẾU KHÔNG HIỆN QR: Kiểm tra Internet, thử lại hoặc nhờ Quản lý kiểm tra thông tin ngân hàng trong Sao lưu / thiết lập.");
-        them("Tra cứu và in hóa đơn",
-                "MỞ Ở ĐÂU: Menu Hóa đơn.",
-                "1. Nhập mã hóa đơn hoặc SĐT khách, chỉnh Từ ngày / Đến ngày theo yyyy-MM-dd, chọn trạng thái hoặc hình thức thanh toán nếu cần, rồi bấm Tìm / lọc.",
-                "2. Chọn hóa đơn trong bảng. Xem chi tiết mở nội dung các dòng sản phẩm; In hóa đơn xuất thẳng PDF của hóa đơn đã thanh toán.",
-                "3. PDF tự lưu theo tên D:\\HoaDonGreenSmart\\HoaDon_<MaHoaDon>.pdf, không cần chọn nơi lưu. Nhấn Ctrl+P tại danh sách cũng xuất hóa đơn đang chọn.",
-                "4. Muốn tiếp tục đơn Chưa thanh toán, chọn đơn → Mở đơn tại POS → chuyển menu Bán hàng POS. Chỉ Hủy đơn khi đơn còn chưa thanh toán và bạn có quyền thao tác.",
-                "LƯU Ý: In lại không thu tiền hoặc trừ tồn thêm. Nếu PDF đang được ứng dụng khác giữ nên không ghi đè được, đóng PDF cũ rồi xuất lại. Khi cần in giấy, dùng chức năng in của ứng dụng đọc PDF.");
-        them("Lập phiếu nhập hàng",
-                "MỞ Ở ĐÂU: Menu Phiếu nhập hàng.",
-                "1. Khi đã nhận và kiểm đếm hàng, bấm Phiếu mới. Điền nhà cung cấp, chứng từ, người giao theo thông tin thực tế.",
-                "2. Chọn sản phẩm, nhập số lượng thực nhận và đơn giá nhập, bấm Thêm dòng. Lặp lại cho từng sản phẩm; dùng Bỏ dòng để sửa dòng nhập sai.",
-                "3. Đối chiếu các dòng và tổng nhập rồi bấm Lưu chờ duyệt. Phiếu chuyển sang Chờ duyệt.",
-                "4. Đề nghị Quản lý kiểm tra và duyệt hàng thực nhận. Dùng Tải lại / lọc, chọn phiếu rồi Mở sửa / chi tiết để theo dõi.",
-                "KẾT QUẢ: Phiếu Chờ duyệt chưa tăng tồn. Khi được duyệt, trạng thái là Đã nhập và tồn tăng đúng một lần. Đây là ghi nhận hàng nhận thực tế, không phải đơn đặt mua.");
-        them("Lập phiếu đổi trả",
-                "MỞ Ở ĐÂU: Menu Đổi trả. Cần xác định hóa đơn mua đã thanh toán.",
-                "1. Bấm Phiếu mới, nhập mã hóa đơn gốc và lý do. Bấm Lấy dòng hóa đơn.",
-                "2. Chọn sản phẩm trong các dòng đã mua, số lượng trả và tình trạng Nguyên vẹn / Lỗi, bấm Thêm dòng trả. Không nhập vượt số còn được trả.",
-                "3. Kiểm tra các dòng rồi bấm Lưu chờ duyệt. Quản lý xem xét để Duyệt hoặc Từ chối.",
-                "4. Khi phiếu Đã duyệt, chọn phiếu và bấm Xác nhận hoàn tất. Đọc số tiền và hình thức hoàn được hiển thị; thực hiện / kiểm tra việc hoàn tiền trước khi xác nhận.",
-                "KẾT QUẢ: Chỉ Hoàn tất mới cập nhật tiền hoàn, tồn và điểm theo giao dịch. Duyệt phiếu chưa phải là hoàn tiền. Chỉ được sửa / xóa phiếu chờ khi app cho phép.");
-        them("Tra cứu bảo hành",
-                "MỞ Ở ĐÂU: Hóa đơn → chọn hóa đơn đã thanh toán → Tra bảo hành.",
-                "1. Tìm đúng hóa đơn của khách bằng mã hóa đơn hoặc SĐT và khoảng ngày.",
-                "2. Bấm Tra bảo hành và chọn sản phẩm đã mua trong danh sách app hiển thị.",
-                "3. Đọc ngày lập, thời hạn và hạn tham khảo. Sản phẩm có 0 tháng được báo không áp dụng bảo hành.",
-                "LƯU Ý: Đối chiếu chứng từ và điều kiện bảo hành thực tế trước khi hướng dẫn khách liên hệ đơn vị phụ trách. App hỗ trợ tra cứu, không có quy trình lập phiếu sửa chữa.");
-        them("Sản phẩm và tồn kho",
-                "MỞ Ở ĐÂU: Menu Sản phẩm hoặc thẻ sản phẩm tại POS.",
-                "1. Nhập mã / tên sản phẩm, chọn bộ lọc loại, thương hiệu, giá hoặc trạng thái rồi bấm Tìm.",
-                "2. Chọn một dòng để đọc thông số, giá, bảo hành, tồn và ảnh. Bấm Tải lại / bỏ lọc để xem lại toàn bộ.",
-                "3. Tại POS, kiểm tra số lượng còn trước khi thêm vào giỏ. Sản phẩm ngưng bán không được dùng như sản phẩm đang bán.",
-                "LƯU Ý: Tài khoản Bán hàng xem danh mục; Quản lý cập nhật thông tin và ảnh. Tồn được cập nhật qua nhập hàng, thanh toán và đổi trả, không sửa tay ở form sản phẩm.");
-        them("Đổi mật khẩu, đăng xuất",
-                "MỞ Ở ĐÂU: Các nút cuối menu bên trái.",
-                "1. Để đổi mật khẩu của mình, bấm Đổi mật khẩu, nhập mật khẩu mới vào hộp thoại rồi xác nhận.",
-                "2. Trước khi Đăng xuất, lưu đơn đang làm nếu cần giữ lại và kiểm tra việc đối soát ca. Giỏ chưa lưu sẽ mất khi thoát phiên.",
-                "3. Bấm Đăng xuất, đọc thông báo và xác nhận để trở về màn Đăng nhập.",
-                "PHÍM TẮT: Ctrl+Shift+P đổi mật khẩu; Ctrl+L đăng xuất. Chỉ dùng tài khoản được cấp cho mình để giao dịch được ghi nhận đúng người.");
-        them("Các phím tắt",
-                "TOÀN ỨNG DỤNG: F1 mở Trợ giúp; Shift+F1 mở bảng phím tắt; Alt+Home về Dashboard.",
-                "CHUYỂN MÀN: Ctrl+1 Bán hàng POS; Ctrl+2 Hóa đơn; Ctrl+3 Đổi trả; Ctrl+4 Khách hàng; Ctrl+5 Sản phẩm; Ctrl+6 Phiếu nhập hàng; Ctrl+8 Ca làm việc.",
-                quanLy ? "DÀNH CHO QUẢN LÝ: Ctrl+7 Khuyến mãi; Ctrl+9 Danh mục ca; Ctrl+0 Nhân viên / tài khoản; Ctrl+B Báo cáo; Ctrl+G Sao lưu / thiết lập."
-                        : "CÁC MỤC QUẢN LÝ: Nếu chức năng không xuất hiện trong menu của bạn, liên hệ Quản lý khi cần được hỗ trợ.",
-                "TRONG POS: F2 tìm sản phẩm; F8 lưu đơn; F9 tiền mặt; F10 QR; Ctrl+N tạo đơn mới.",
-                "HÓA ĐƠN: Ctrl+P xuất PDF của dòng đang chọn. THANH TOÁN: F2 hiện QR, Enter thanh toán & xuất hóa đơn, Esc để sau.",
-                "MÀN DANH MỤC: Ctrl+N tạo mới, Ctrl+S lưu, Ctrl+D xóa, Ctrl+F tìm kiếm, F5 tải lại tại các màn có nút tương ứng. Trong Trợ giúp, Ctrl+F đưa con trỏ vào ô tìm hướng dẫn.");
-        them("Khi gặp vướng mắc",
-                "CHƯA BÁN ĐƯỢC: Kiểm tra đã mở ca của mình và giỏ có sản phẩm. Nếu chưa được phân công, nhờ Quản lý phân công trước.",
-                "BÁO CÒN CA ĐANG MỞ: Vào Ca làm việc, bỏ từ khóa lọc nếu cần, lọc Đang mở rồi bấm Tải lại / lọc. Kiểm tra cả ca cũ của mình và đối soát / đóng ca đó trước.",
-                "THIẾU HÀNG: Kiểm tra lại tồn, giảm số lượng trong giỏ hoặc liên hệ Quản lý. Không tăng tồn bằng cách sửa thông tin sản phẩm.",
-                "KHÔNG HIỆN QR: Kiểm tra Internet, thử lại; nhờ Quản lý kiểm tra ngân hàng và tài khoản nhận tiền. Chỉ xác nhận khi đã nhận tiền thực tế.",
-                "ĐÃ THANH TOÁN NHƯNG CHƯA CÓ PDF: Tìm hóa đơn ở menu Hóa đơn và bấm In hóa đơn. Máy cần có ổ D; đóng file PDF cũ nếu đang bị giữ rồi thử lại. Không thanh toán lại để lấy hóa đơn.",
-                "KHÔNG TẢI ĐƯỢC DỮ LIỆU: Ghi lại thông báo lỗi và việc đang làm để báo Quản lý / người hỗ trợ. Dữ liệu chưa lưu nên được kiểm tra trước khi tải lại màn hình.");
+        String nhanBanHang = quanLy ? "[Nghiệp vụ Bán hàng] " : "";
+
+        them(
+                "Bắt đầu sử dụng & Đăng nhập theo ca",
+                "MỞ Ở ĐÂU: Màn hình Đăng nhập → tự động kiểm tra ca trực → Dashboard.",
+                "1. Đăng nhập bằng tài khoản được cấp. Nếu tài khoản đánh dấu Lần đầu đăng nhập, hệ thống yêu cầu đổi mật khẩu ngay trước khi vào làm việc.",
+                "2. Với Nhân viên bán hàng (BAN_HANG): ngay khi đăng nhập, hệ thống tự tra ca được phân công hôm nay. Nếu có ca Chưa mở giữ két, bảng Kiểm đếm 9 mệnh giá VND hiện ra để nhận bàn giao quỹ đầu ca ngay lập tức.",
+                quanLy
+                        ? "3. Với Quản lý (ADMIN): menu bên trái tách biệt các chức năng quản trị hàng hóa, khuyến mãi xả tồn, duyệt nhập/đổi trả, phân công ca, nhân sự và báo cáo (Quản lý không đứng bán POS trực tiếp)."
+                        : "3. Trên thanh tiêu đề trên cùng luôn hiển thị Ca trực & Quầy hiện tại của bạn. Trên Dashboard nhân viên, theo dõi ngay Tiền mặt thực tế trong két ca, đơn nháp chờ thu và đổi trả chờ hoàn.",
+                "4. Mọi ô nhập ngày trên toàn hệ thống dùng định dạng chuẩn Việt Nam dd/MM/yyyy. Nhấn F1 bất kỳ lúc nào để mở Trợ giúp hoặc Shift+F1 để xem nhanh bảng phím tắt theo vai trò.");
+
+        them(
+                nhanBanHang + "Mở ca & Kiểm đếm 9 mệnh giá VND",
+                "MỞ Ở ĐÂU: Tự động lúc đăng nhập hoặc tại menu Ca hiện tại (Ctrl+8).",
+                "1. Hệ thống sử dụng bảng đếm tiền mặt 9 mệnh giá chuẩn Việt Nam: 500,000đ · 200,000đ · 100,000đ · 50,000đ · 20,000đ · 10,000đ · 5,000đ · 2,000đ · 1,000đ.",
+                "2. Nhập số tờ thực tế của từng mệnh giá; ứng dụng tự nhân thành tiền và cộng Tổng quỹ đầu ca chính xác tuyệt đối, tránh gõ nhầm số 0.",
+                "3. Mỗi quầy thu ngân (QUAY_01, QUAY_02...) tại một thời điểm chỉ có 1 ca Đang mở giữ két.",
+                "4. KẾT CA CUỐI NGÀY: Vào Ca hiện tại (Ctrl+8), nhập số tờ 9 mệnh giá thực đếm cuối ca. Hệ thống tự đối chiếu Quỹ lý thuyết (= Đầu ca + Thu tiền mặt − Hoàn tiền mặt, không cộng chuyển khoản QR). Nếu lệch phải nhập Lý do giải trình. Sau khi xác nhận kết ca, ứng dụng tự động ghi nhật ký và đăng xuất an toàn.");
+
+        them(
+                nhanBanHang + "Bán hàng POS: Quét mã vạch & Đề xuất bán chạy",
+                "MỞ Ở ĐÂU: Menu Bán hàng POS (Ctrl+1). Cần có ca trực đang mở.",
+                "1. Đặt con trỏ tại ô Quét mã vạch sản phẩm (F2), quét mã vạch sản phẩm hoặc nhập mã rồi nhấn Enter.",
+                "2. Với điện máy lớn quản lý theo Serial (Tivi, Tủ lạnh, Máy giặt, Điều hòa): hộp thoại chọn Serial Trong kho sẽ bật lên (hoặc quét thẳng Serial máy để gắn ngay vào giỏ và chặn trùng Serial). Với gia dụng quản lý theo số lượng, nút Đổi Serial tự ẩn cho gọn.",
+                "3. Khu vực bên dưới giỏ hàng hiển thị lưới Sản phẩm bán chạy (bấm 1 chạm để thêm nhanh vào giỏ) và nút 'Tra cứu tư vấn' để mở nhanh màn tư vấn sâu.",
+                "4. Ở cột phải, chọn khách hàng (hoặc để Khách vãng lai), chọn 1 Chương trình khuyến mãi cấp đơn (mặc định tự chọn mã ưu đãi lời nhất, tự thêm dòng [Quà tặng KM] 0đ nếu là chương trình Mua tặng) và nhập Điểm tích lũy sử dụng nếu có.",
+                "5. Bấm Lưu đơn nháp · F8 (giữ chỗ Serial cho đơn nháp) hoặc Thanh toán · F9 để thu tiền và in bill nhiệt / xuất hóa đơn PDF.");
+
+        them(
+                "Tra cứu & Tư vấn bán hàng nâng cao",
+                "MỞ Ở ĐÂU: Menu Tra cứu tư vấn · phím tắt Ctrl+F2 (hoặc nút 'Tra cứu tư vấn' từ POS).",
+                "1. BỘ LỌC ĐA TIÊU CHÍ & THÔNG SỐ SÂU: Kết hợp đồng thời Từ khóa (Tên / Mã vạch), Loại hàng, Thương hiệu, Xuất xứ, Tầm giá nhanh (< 2 triệu, 2–7 triệu, 7–15 triệu, > 15 triệu), Bảo hành tối thiểu, và Ô lọc Thông số kỹ thuật (gõ nhiều từ như 'Inverter 4K' để lọc máy có đủ mọi thông số đó).",
+                "2. ƯU TIÊN ĐẨY TỒN KHO & XEM SERIAL SẴN: Sắp xếp theo Ưu tiên đẩy tồn kho để tư vấn các lô hàng tồn lâu ngày trước. Khi chọn máy có quản lý Serial, ô Serial sẵn hiện ngay danh sách đang Trong kho (ưu tiên FIFO) và bấm '+ Đưa vào giỏ POS' để chuyển thẳng sang giỏ bán hàng.",
+                "3. TAB 1 — TÍNH GIÁ THỰC TRẢ (GIÁ LĂN BÁNH): Chọn số lượng + nhập SĐT khách (tự tra số dư điểm) + chọn khuyến mãi → báo ngay cho khách Tổng thực trả cuối cùng sau VAT 10%, Tổng tiết kiệm và Quà tặng kèm.",
+                "4. TAB 2 — BẢNG TÍNH TRẢ GÓP THAM KHẢO: Chọn % trả trước (0%–50%), kỳ hạn (3–12 tháng) và gói lãi suất (0%, 1.29%, 1.59%/tháng) → báo ngay Số tiền trả trước hôm nay, Khoản vay lại, Góp mỗi tháng và Chênh lệch so với mua thẳng.",
+                "5. TAB 3 — SO SÁNH SONG SONG 2–3 SẢN PHẨM: Bấm 'Ghim vào bảng so sánh' cho 2–3 mẫu khách đang phân vân để đối chiếu cạnh nhau toàn bộ giá, ưu đãi, bảo hành, thông số và đọc dòng kết luận gợi ý tự động.");
+
+        them(
+                nhanBanHang + "Thanh toán Tiền mặt, Chuyển khoản QR & In bill nhiệt",
+                "MỞ Ở ĐÂU: Bán hàng POS → Thanh toán · F9 (hoặc in lại tại Hóa đơn · Ctrl+2).",
+                "1. TIỀN MẶT: Chọn Tiền mặt, nhập Tiền khách đưa (hoặc bấm Đúng số tiền), kiểm tra tiền thừa trả khách rồi bấm Thanh toán & in hóa đơn. Tiền mặt thu được tự cộng vào Quỹ tiền mặt trong két của ca đang mở.",
+                "2. CHUYỂN KHOẢN QR: Chọn Chuyển khoản QR, bấm Hiện QR (F2) để tạo mã VietQR đúng số tiền và nội dung mã hóa đơn. Kiểm tra tiền đã thực sự vào tài khoản ngân hàng cửa hàng rồi mới bấm xác nhận. Tiền QR được ghi nhận doanh thu nhưng KHÔNG cộng vào tiền mặt trong két.",
+                "3. IN BILL NHIỆT K80 (80mm) / K58 (58mm) TỰ ĐỘNG: Tick 'Tự động in ra máy in bill ngay sau khi thanh toán', chọn khổ giấy (80mm hoặc 58mm) và chọn máy in bill kết nối Windows. Nếu chưa cắm máy in vật lý, hệ thống tự lưu và mở bản xem trước PDF bill nhiệt qua JasperReports.",
+                "4. XUẤT PDF A4 & IN LẠI: Tại menu Hóa đơn (Ctrl+2), dùng nút 'Xuất PDF A4' hoặc 'In bill nhiệt 80mm' bất kỳ lúc nào. File PDF lưu mặc định tại D:\\HoaDonGreenSmart (hoặc thư mục HoaDonGreenSmart trong thư mục người dùng nếu máy không có ổ D:).");
+
+        them(
+                "Khách hàng, Điểm tích lũy & Bảo hành",
+                "MỞ Ở ĐÂU: Menu Khách hàng (Ctrl+4) và menu Hóa đơn (Ctrl+2).",
+                "1. Quản lý hồ sơ khách hàng theo số điện thoại duy nhất (10 chữ số, bắt đầu bằng 0); hỗ trợ lọc tự động tức thì khi gõ từ khóa hoặc khoảng điểm. Mỗi 100,000đ thanh toán thành công tích lũy 1 điểm; 1 điểm quy đổi 1,000đ (dùng tối đa 50% giá trị đơn sau khuyến mãi trước VAT). Điểm chỉ đổi tự động qua giao dịch, không sửa tay.",
+                "2. LỊCH SỬ MUA & BẢO HÀNH THEO SERIAL: Trong Khách hàng bấm 'Lịch sử mua' (Ctrl+H) hoặc vào Hóa đơn (Ctrl+2), gõ Mã hóa đơn, SĐT khách hoặc quét trực tiếp Số Serial/IMEI để tìm đúng hóa đơn gốc, xem hạn bảo hành và in lại chứng từ.");
+
+        them(
+                "Nhập kho Serial tạm & File CSV mẫu",
+                "MỞ Ở ĐÂU: Menu Phiếu nhập hàng (Ctrl+6).",
+                "1. NHẬP TỪNG DÒNG & SERIAL TẠM: Khi thêm sản phẩm có quản lý Serial, nhập hoặc quét đủ danh sách mã Serial thực nhận khớp đúng số lượng nhập.",
+                "2. NHẬP NHANH TỪ FILE CSV MẪU: Bấm 'Tải mẫu CSV' để lấy file mẫu chuẩn (MaSanPham,MaVach,SoLuong,DonGiaNhap,DanhSachSerial), điền lô hàng từ nhà cung cấp rồi bấm 'Nhập từ file CSV' để nạp tự động toàn bộ dòng hàng và Serial vào phiếu.",
+                "3. LƯU & CHỜ DUYỆT: Nhân viên bấm Lưu chờ duyệt. Chỉ khi Quản lý kiểm tra và bấm 'Duyệt hàng thực nhận', tồn kho mới tăng lên và các mã Serial chính thức vào kho ở trạng thái Trong kho.");
+
+        them(
+                "Đổi trả theo Serial & Thu hồi quà tặng (Hạn 07 ngày)",
+                "MỞ Ở ĐÂU: Menu Đổi trả (Ctrl+3).",
+                "1. THỜI HẠN & LẬP PHIẾU THEO SERIAL HÓA ĐƠN GỐC: Áp dụng cho hóa đơn đã thanh toán còn trong hạn đổi trả (mặc định 07 ngày tính từ ngày lập, khớp thông tin in trên hóa đơn A4 & bill nhiệt 80mm). Nhân viên bấm Phiếu mới, nhập mã hóa đơn và bấm Lấy sản phẩm; với hàng quản lý Serial, tick chọn hoặc quét đúng mã Serial khách mang trả thuộc hóa đơn gốc.",
+                "2. PHÂN LOẠI TÌNH TRẠNG HÀNG TRẢ: Chọn rõ Nguyên vẹn hoặc Lỗi kèm mô tả thực tế. Có thể tách dòng cùng 1 mã sản phẩm trên cùng phiếu (ví dụ 1 máy Nguyên vẹn + 1 máy Lỗi).",
+                "3. RÀNG BUỘC QUÀ TẶNG MUA TẶNG: Nếu hóa đơn gốc áp dụng khuyến mãi Mua tặng và sau khi trả hàng phần mua giữ lại không còn đủ điều kiện nhận quà, bắt buộc bấm '+ Thu hồi quà tặng KM' (mặc định chọn Nguyên vẹn; nếu quà bị hư hỏng vẫn có thể chuyển sang Lỗi sau khi xác nhận cảnh báo).",
+                "4. DUYỆT & HOÀN TẤT: Quản lý kiểm tra chi tiết ở Tab 2 và bấm Duyệt / Từ chối. Sau khi Quản lý Đã duyệt, nhân viên mở ca bấm 'Hoàn tất trả hàng': trong cùng 1 giao dịch SQL, hàng Nguyên vẹn cộng lại tồn bán & trả Serial về Trong kho; hàng Lỗi giữ nguyên tồn bán & chuyển Serial sang Lỗi đổi trả; quỹ tiền mặt ca, điểm khách và Nhật ký hệ thống cập nhật đồng bộ.");
+
+        them(
+                "Đổi mật khẩu, Đăng xuất & Phím tắt",
+                "MỞ Ở ĐÂU: Cuối thanh menu bên trái · Shift+F1 xem bảng phím tắt.",
+                "1. ĐỔI MẬT KHẨU (Ctrl+Shift+P): Nhập mật khẩu hiện tại, mật khẩu mới (6–128 ký tự, khác mật khẩu cũ) và xác nhận.",
+                "2. PHÍM TẮT NHÂN VIÊN (BAN_HANG): Alt+Home Dashboard · Ctrl+8 Ca hiện tại · Ctrl+1 Bán hàng POS · Ctrl+F2 Tra cứu tư vấn · Ctrl+2 Hóa đơn · Ctrl+4 Khách hàng · Ctrl+3 Đổi trả · Ctrl+6 Phiếu nhập · Alt+L Lịch sử ca & Log.",
+                quanLy
+                        ? "3. PHÍM TẮT QUẢN LÝ (ADMIN): Alt+Home Dashboard · Ctrl+5 Sản phẩm · Ctrl+6 Phiếu nhập · Ctrl+3 Đổi trả · Ctrl+7 Khuyến mãi · Ctrl+F2 Tra cứu tư vấn · Ctrl+8 Phân công ca · Ctrl+9 Danh mục ca · Alt+L Lịch sử ca & Log · Ctrl+0 Nhân viên/tài khoản · Ctrl+B Báo cáo · Ctrl+G Sao lưu/thiết lập."
+                        : "3. TRONG POS & DANH MỤC: F2 ô quét mã vạch · F8 lưu đơn nháp · F9 thanh toán · Ctrl+N tạo mới · Ctrl+S lưu · Ctrl+D xóa · Ctrl+H lịch sử khách.",
+                "4. PHÍM CHUNG: F1 mở Trợ giúp · Shift+F1 bảng phím tắt · F5 tải lại dữ liệu · Ctrl+F tìm kiếm · Ctrl+L đăng xuất.");
+
+        them(
+                "Khi gặp vướng mắc thường gặp",
+                "QUÉT SERIAL BÁO KHÔNG KHẢ DỤNG: Kiểm tra Serial đó đã bán, thuộc hóa đơn khác hoặc đang giữ trong một đơn nháp Chưa thanh toán (vào Hóa đơn → lọc Chưa thanh toán để thu tiếp hoặc hủy đơn nháp giải phóng Serial).",
+                "BÁO QUẦY ĐANG CÓ CA MỞ CỦA NGƯỜI KHÁC: Mỗi quầy chỉ 1 nhân viên giữ két cùng lúc; kiểm tra lại quầy được phân công hoặc nhờ nhân viên ca trước kết ca bàn giao két.",
+                "KHÔNG LƯU ĐƯỢC ĐỔI TRẢ ĐƠN MUA TẶNG HOẶC QUÁ HẠN: Kiểm tra hóa đơn còn trong hạn đổi trả 07 ngày; nếu đơn có khuyến mãi Mua tặng mất điều kiện, bấm nút '+ Thu hồi quà tặng KM' để thu hồi quà kèm theo.",
+                "NHẬP NGÀY BÁO LỖI: Nhập đúng định dạng dd/MM/yyyy (ví dụ: 05/12/2026) và đảm bảo ngày tồn tại hợp lệ trên lịch.",
+                "KHÔNG HIỆN QR HOẶC LỖI XUẤT PDF: Kiểm tra kết nối mạng và cấu hình BIN ngân hàng ở Sao lưu / thiết lập; đóng file PDF cũ nếu đang mở để hệ thống ghi đè file mới.");
 
         if (!quanLy) return;
-        them("Nhân viên và tài khoản",
-                "MỞ Ở ĐÂU: Nhân viên / tài khoản. Dành cho Quản lý.",
-                "1. Bấm Tạo mới, điền mã, họ tên, vai trò và thông tin nhân viên; nhập ngày theo yyyy-MM-dd.",
-                "2. Điền Tên đăng nhập mới và Mật khẩu mới cho hồ sơ mới. Chọn ảnh nếu cần, rồi bấm Lưu.",
-                "3. Khi sửa, chọn nhân viên trong bảng, kiểm tra thông tin đang mở rồi Lưu. Dùng tìm mã / họ tên và lọc Vai trò để tra nhanh.",
-                "LƯU Ý: Mỗi nhân viên gắn với một tài khoản. Hồ sơ đã có lịch sử có thể không xóa được; đọc thông báo trước khi đổi hoặc xóa dữ liệu.");
-        them("Danh mục ca và phân công",
-                "MỞ Ở ĐÂU: Danh mục ca; sau đó Ca làm việc. Dành cho Quản lý.",
-                "1. Trong Danh mục ca, bấm Tạo mới, nhập mã ca chưa có trong danh sách, tên ca và giờ bắt đầu / kết thúc theo HH:mm rồi Lưu.",
-                "2. Chuyển sang Ca làm việc. Chọn nhân viên có sẵn từ danh sách Mã nhân viên, bấm Chọn ngày để mở lịch, rồi chọn Ca làm việc.",
-                "3. Điền ghi chú nếu có và bấm Phân công. Kiểm tra mã phân công, nhân viên, ngày, ca trong bảng.",
-                "4. Hướng dẫn nhân viên mở đúng phân công của mình. Không phân công chồng giờ; chỉ Xóa phân công khi chưa mở và app cho phép.");
-        them("Quản lý sản phẩm và ảnh",
-                "MỞ Ở ĐÂU: Sản phẩm. Thao tác thêm / sửa dành cho Quản lý.",
-                "1. Bấm Tạo mới. Mã sản phẩm được điền sẵn; nhập tên, loại, thương hiệu, giá, thông số, xuất xứ, số tháng bảo hành và trạng thái.",
-                "2. Bấm Chọn ảnh, chọn JPG hoặc PNG không quá 10 MB, kiểm tra ảnh xem trước rồi Lưu. Muốn bỏ ảnh, bấm Bỏ ảnh rồi Lưu.",
-                "3. Muốn sửa, chọn đúng dòng trong bảng trước khi cập nhật. Nếu chỉ ngừng kinh doanh, chọn trạng thái Ngưng bán rồi Lưu.",
-                "4. Tạo Phiếu nhập hàng và duyệt hàng thực nhận để tăng tồn. Sau khi lưu ảnh, chuyển lại POS để đọc ảnh mới.",
-                "LƯU Ý: Không điền tồn đầu vào form sửa sản phẩm; sản phẩm mới được bổ sung tồn qua nghiệp vụ nhập hàng.");
-        them("Quản lý khuyến mãi",
-                "MỞ Ở ĐÂU: Khuyến mãi. Dành cho Quản lý.",
-                "1. Bấm Tạo mới, điền mã, tên chương trình, mức giảm (%), ngày bắt đầu / kết thúc và trạng thái.",
-                "2. Kiểm tra ngày theo yyyy-MM-dd và giá trị giảm hợp lệ rồi bấm Lưu.",
-                "3. Để cập nhật, chọn chương trình trong bảng rồi sửa và Lưu. Dùng Tìm hoặc Tải lại / bỏ lọc để tra cứu.",
-                "LƯU Ý: POS chỉ áp dụng chương trình phù hợp hiệu lực. Chương trình đã có lịch sử sử dụng không được xóa tùy ý; dùng trạng thái phù hợp để dừng áp dụng mới.");
-        them("Duyệt nhập hàng và đổi trả",
-                "MỞ Ở ĐÂU: Phiếu nhập hàng hoặc Đổi trả; cũng có thể mở công việc cần xử lý từ Dashboard quản lý.",
-                "NHẬP HÀNG: Lọc Chờ duyệt, chọn phiếu → Mở sửa / chi tiết, đối chiếu chứng từ và hàng thực nhận. Bấm Duyệt hàng thực nhận khi đã kiểm đếm; hoặc Từ chối và nhập lý do.",
-                "KẾT QUẢ NHẬP: Đã nhập mới cộng tồn. Phiếu Chờ duyệt hoặc Từ chối chưa tăng tồn và không duyệt lại phiếu đã nhập.",
-                "ĐỔI TRẢ: Mở Đổi trả, lọc Chờ duyệt, chọn phiếu → Mở sửa / xem. Kiểm tra hóa đơn gốc, số lượng và tình trạng hàng rồi Duyệt hoặc Từ chối có lý do.",
-                "KẾT QUẢ ĐỔI TRẢ: Duyệt mới chuyển sang Đã duyệt. Người xử lý cần thực hiện / kiểm tra hoàn tiền rồi Xác nhận hoàn tất; khi đó mới cập nhật tiền, tồn và điểm.");
-        them("Báo cáo và Dashboard quản lý",
-                "MỞ Ở ĐÂU: Dashboard và Báo cáo. Dành cho Quản lý.",
-                "1. Trên Dashboard, đọc các chỉ số, phiếu cần duyệt, cảnh báo tồn và ca cần xử lý để biết việc cần ưu tiên.",
-                "2. Vào Báo cáo, chọn Từ ngày ca / Đến ngày ca theo yyyy-MM-dd rồi bấm Lập báo cáo.",
-                "3. Xem các cột tiền thu, tiền hoàn, thu sau hoàn; chuyển bảng sản phẩm để xem tồn và lượng bán / trả trong kỳ.",
-                "4. Bấm Xuất bảng CSV khi cần lưu bảng báo cáo. Chọn đúng kỳ trước khi xuất để file khớp dữ liệu đang xem.");
-        them("Sao lưu và thiết lập QR",
-                "MỞ Ở ĐÂU: Sao lưu / thiết lập. Dành cho Quản lý.",
-                "SAO LƯU: Điền Đường dẫn .bak trên máy SQL Server, bấm Sao lưu và kiểm tra. Dùng Kiểm tra bản .bak để kiểm tra bản sao tại đường dẫn đó.",
-                "TỰ ĐỘNG: Nhập Chu kỳ sao lưu (phút), ví dụ 60; 0 là tắt. Bấm Lưu cấu hình rồi đăng nhập lại để áp dụng lịch.",
-                "ĐIỀU KIỆN CHẠY: Sao lưu tự động chỉ chạy khi ứng dụng còn mở và Quản lý đang đăng nhập. Đường dẫn .bak thuộc máy SQL Server và phải là nơi hệ thống được phép ghi.",
-                "THIẾT LẬP QR: Điền BIN ngân hàng 6 số, số tài khoản nhận tiền thật của cửa hàng, tên chủ tài khoản và tên ngân hàng; bấm Lưu cấu hình. Đối chiếu thông tin trước khi cho khách chuyển khoản.",
-                "LƯU Ý: Thiết lập QR không tự xác nhận tiền đã vào. Nhân viên vẫn phải kiểm tra giao dịch thực tế trước khi bấm xác nhận nhận tiền.");
+
+        them(
+                "Quản lý sản phẩm, Serial & In tem mã vạch",
+                "MỞ Ở ĐÂU: Menu Sản phẩm (Ctrl+5). Dành cho Quản lý.",
+                "1. Thêm / sửa sản phẩm với Mã vạch tiêu chuẩn, chế độ Quản lý theo Serial (bật cho Tivi, Tủ lạnh, Máy giặt, Điều hòa) hoặc Quản lý theo số lượng (gia dụng nhỏ).",
+                "2. Chọn sản phẩm và bấm 'Xem Serial từng máy' để tra cứu toàn bộ Serial theo trạng thái (Trong kho, Giữ đơn nháp, Đã bán, Lỗi đổi trả) cùng tuổi tồn từng máy.",
+                "3. Bấm 'Xuất PDF Tem Mã vạch Demo' để tạo bảng tem giá & mã vạch Code128B qua JasperReports phục vụ dán kệ và kiểm thử đầu đọc mã vạch.");
+
+        them(
+                "Khuyến mãi xả tồn (Giảm %, Giảm tiền, Mua tặng)",
+                "MỞ Ở ĐÂU: Menu Khuyến mãi (Ctrl+7) hoặc nút '4. Xả tồn / Khuyến mãi' từ Dashboard quản lý.",
+                "1. Hỗ trợ 3 loại hình khuyến mãi thực tế: Giảm theo % (có trần giảm tối đa), Giảm tiền trực tiếp, và Mua sản phẩm tặng sản phẩm (MUA_TANG).",
+                "2. Thiết lập Mục tiêu chiến dịch (ví dụ Giải phóng hàng tồn kho lâu ngày), Đơn tối thiểu và tick chọn danh sách sản phẩm áp dụng (hoặc để trống nếu áp dụng toàn cửa hàng).",
+                "3. Mỗi hóa đơn áp dụng tối đa 1 chương trình khuyến mãi cấp đơn để kiểm soát biên lợi nhuận chặt chẽ.");
+
+        them(
+                "Duyệt nhập hàng & Duyệt đổi trả",
+                "MỞ Ở ĐÂU: Dashboard quản lý (bảng Phiếu cần duyệt) hoặc menu Phiếu nhập hàng (Ctrl+6) / Đổi trả (Ctrl+3).",
+                "1. DUYỆT NHẬP KHO: Mở chi tiết phiếu Chờ duyệt, bấm 'Xem Serial dòng chọn' để kiểm tra danh sách Serial thực nhận và giá nhập, sau đó bấm 'Duyệt hàng thực nhận' (hoặc Từ chối kèm lý do).",
+                "2. DUYỆT ĐỔI TRẢ: Mở Tab 2 Chi tiết phiếu Chờ duyệt, kiểm tra mã hóa đơn gốc, mã Serial khách trả, phân loại Nguyên vẹn / Lỗi, tổng tiền hoàn dự kiến và dòng thu hồi quà tặng (nếu có), sau đó bấm Duyệt phiếu hoặc Từ chối.");
+
+        them(
+                "Báo cáo quản trị & Xuất PDF (JasperReports)",
+                "MỞ Ở ĐÂU: Menu Báo cáo (Ctrl+B). Dành cho Quản lý.",
+                "1. CHỌN KỲ & BỘ LỌC ĐA CHIỀU: Chọn nhanh kỳ (30 ngày, Hôm nay, 7 ngày, Tháng này, Năm nay hoặc Tùy chọn ngày theo định dạng dd/MM/yyyy), kết hợp lọc Loại hàng và Thương hiệu.",
+                "2. 5 CHỈ SỐ KPI & BIỂU ĐỒ TRỰC QUAN: Theo dõi Doanh thu thuần, Lợi nhuận gộp ước tính, Tổng hóa đơn, Giá trị hoàn trả, và biểu đồ doanh thu / cơ cấu ngành hàng kèm Gợi ý điều hành xả tồn thông minh.",
+                "3. XUẤT CHỨNG TỪ: Nhấn Ctrl+P (Xuất PDF JasperReports) để in báo cáo quản trị chuẩn khổ A4 hoặc Ctrl+E để xuất dữ liệu CSV phân tích trên Excel.");
+
+        them(
+                "Danh mục ca làm việc (Ctrl+9)",
+                "MỞ Ở ĐÂU: Menu Danh mục ca (Ctrl+9). Dành cho Quản lý.",
+                "1. Khai báo và cập nhật các khung giờ ca cố định của siêu thị (ví dụ: CA01 Ca sáng 08:00–12:00, CA02 Ca chiều 12:00–17:00, CA03 Ca tối 17:00–21:30).",
+                "2. Giờ kết thúc phải lớn hơn giờ bắt đầu; danh mục ca sau khi khai báo được dùng trực tiếp trong màn Phân công ca (Ctrl+8).");
+
+        them(
+                "Dashboard quản lý, Phân công ca & Nhật ký Log",
+                "MỞ Ở ĐÂU: Dashboard (Alt+Home), Phân công ca (Ctrl+8) và Lịch sử ca & Log (Alt+L).",
+                "1. TIỀN MẶT TRONG KÉT THỜI GIAN THỰC: Thẻ đầu tiên trên Dashboard hiển thị tổng tiền mặt thực có tại các quầy đang mở; bấm 'Xem quầy' để đối chiếu từng quầy ngay lập tức.",
+                "2. PHÂN TÍCH TUỔI TỒN & DOI: Chuyển đổi linh hoạt giữa Hàng tồn lâu cần đẩy, Top bán chạy, Tồn thấp sắp hết và bấm 'Tạo KM xả tồn' ngay trên mặt hàng chậm luân chuyển.",
+                "3. PHÂN CÔNG CA & CƯỠNG CHẾ ĐÓNG CA: Phân công nhân viên theo ngày và ca trực. Trong Lịch sử ca & Log (Alt+L), Quản lý đối chiếu chi tiết tờ mệnh giá đầu ca / cuối ca, đóng cưỡng chế ca treo nếu nhân viên quên kết ca và tra cứu toàn bộ nhật ký thao tác hệ thống.");
+
+        them(
+                "Nhân viên, Sao lưu CSDL & Thiết lập VietQR",
+                "MỞ Ở ĐÂU: Nhân viên / tài khoản (Ctrl+0) và Sao lưu / thiết lập (Ctrl+G).",
+                "1. NHÂN VIÊN & CẤP LẠI MẬT KHẨU TẠM (Ctrl+R): Tạo mới hoặc cập nhật hồ sơ nhân viên kèm tài khoản đăng nhập (tài khoản mới mặc định yêu cầu đổi mật khẩu ở lần đầu). Khi nhân viên quên mật khẩu, Quản lý chọn tài khoản và bấm 'Cấp lại MK tạm' (Ctrl+R) để cấp mật khẩu tạm thời và bật cờ bắt đổi ở lần đăng nhập kế tiếp.",
+                "2. SAO LƯU CSDL & VIETQR: Thiết lập đường dẫn sao lưu .bak trên máy chủ SQL Server và cấu hình mã BIN ngân hàng, số tài khoản, tên chủ tài khoản cho tính năng tạo mã VietQR tại quầy.",
+                "3. THỜI HẠN ĐỔI TRẢ (returns.days): Mặc định hệ thống áp dụng 07 ngày khớp hóa đơn A4 & bill nhiệt; khi cần thay đổi chính sách dài hơn, chỉnh khóa returns.days trong tệp cấu hình config.properties.");
+
+        them(
+                "Giới thiệu kiến trúc hệ thống GreenSmart",
+                "PHẠM VI: Hệ thống Quản lý Siêu thị Điện máy GreenSmart (Nhóm 12 · Phát triển ứng dụng).",
+                "1. KIẾN TRÚC 3 TẦNG (3-TIER): Tách biệt rạch ròi tầng Giao diện (src/gui/), tầng Nghiệp vụ (src/bus/), tầng Truy xuất dữ liệu & Giao dịch SQL (src/dao/) cùng tầng Thực thể (src/entity/) và Tiện ích dùng chung (src/until/).",
+                "2. CƠ SỞ DỮ LIỆU CHUẨN HÓA 3NF: Gồm 16 bảng trên SQL Server quản lý đồng bộ Nhân sự – Ca trực – Két tiền 9 mệnh giá – Nhật ký hệ thống – Kho sản phẩm & Serial/IMEI – Nhập hàng – Bán hàng POS – Khuyến mãi xả tồn – Khách hàng tích điểm – Đổi trả theo Serial.",
+                "3. BÁO CÁO & IN ẤN: Sử dụng JasperReports 6.20.0 với 5 mẫu biểu chuẩn hóa (Hóa đơn A4, Bill nhiệt K80 80mm, Bill nhiệt K58 58mm, Bảng tem mã vạch Code128B, Báo cáo quản trị A4) và VietQR thanh toán chuyển khoản.");
     }
 
     private String khongDau(String text) {
+        if (text == null || text.isEmpty()) return "";
         return Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}+", "").replace('đ', 'd');
+                .replaceAll("\\p{M}+", "")
+                .replace('đ', 'd');
     }
 
     private void locChuDe() {
-        String chon = danhMuc.getSelectedValue();
-        String tuKhoa = khongDau(tim.getText().trim());
-        model.clear();
-        for (Map.Entry<String, String> muc : huongDan.entrySet())
-            if (khongDau(muc.getKey() + " " + muc.getValue()).contains(tuKhoa))
-                model.addElement(muc.getKey());
-        lblSoMuc.setText(model.size() + " / " + huongDan.size() + " chủ đề");
-        if (!model.isEmpty()) {
-            if (chon != null && model.contains(chon)) danhMuc.setSelectedValue(chon, true);
-            else danhMuc.setSelectedIndex(0);
-        } else hienChuDe();
+        dangLoc = true;
+        try {
+            String chon = danhMuc.getSelectedValue();
+            String tuKhoa = khongDau(tim.getText().trim());
+            model.clear();
+            for (String[] muc : huongDan) {
+                if (khongDau(muc[0] + " " + muc[1]).contains(tuKhoa)) model.addElement(muc[0]);
+            }
+            lblSoMuc.setText(model.size() + " / " + huongDan.size() + " chủ đề");
+            if (!model.isEmpty()) {
+                if (chon != null && model.contains(chon)) danhMuc.setSelectedValue(chon, true);
+                else danhMuc.setSelectedIndex(0);
+            }
+        } finally {
+            dangLoc = false;
+        }
+        hienChuDe();
+    }
+
+    private String timHuongDan(String ten) {
+        for (String[] muc : huongDan) {
+            if (ten.equals(muc[0])) return muc[1];
+        }
+        return "";
     }
 
     private void hienChuDe() {
         String ten = danhMuc.getSelectedValue();
         lblChuDe.setText(ten == null ? "Chưa tìm thấy hướng dẫn" : ten);
-        noiDung.setText(ten == null
-                ? "Thử từ khóa ngắn hơn như: ca, QR, hóa đơn.\n\nBấm Bỏ lọc để xem toàn bộ hướng dẫn phù hợp vai trò của bạn."
-                : huongDan.get(ten));
+        noiDung.setText(
+                ten == null
+                        ? "Thử từ khóa ngắn hơn như: ca, bill, QR, mã vạch, trả góp, Serial, Jasper.\n\nBấm Bỏ lọc để xem toàn bộ hướng dẫn phù hợp vai trò của bạn."
+                        : timHuongDan(ten));
         noiDung.setCaretPosition(0);
     }
 
-    @Override public void insertUpdate(DocumentEvent e) { locChuDe(); }
-    @Override public void removeUpdate(DocumentEvent e) { locChuDe(); }
-    @Override public void changedUpdate(DocumentEvent e) { locChuDe(); }
+    @Override
+    public void insertUpdate(DocumentEvent e) {
+        locChuDe();
+    }
+
+    @Override
+    public void removeUpdate(DocumentEvent e) {
+        locChuDe();
+    }
+
+    @Override
+    public void changedUpdate(DocumentEvent e) {
+        locChuDe();
+    }
 }

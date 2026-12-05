@@ -114,13 +114,14 @@ public class NhanVien_DAO {
                 stmt.executeUpdate();
             }
             String sql2 =
-                    "INSERT INTO dbo.TaiKhoan(TenDangNhap,Quyen,MatKhau,MaNhanVien)"
-                            + " VALUES(?,?,?,?)";
+                    "INSERT INTO dbo.TaiKhoan(TenDangNhap,Quyen,MatKhau,MaNhanVien,LanDauDangNhap)"
+                            + " VALUES(?,?,?,?,?)";
             try (PreparedStatement stmt3 = con.prepareStatement(sql2)) {
                 stmt3.setString(1, taiKhoan.getTenDangNhap());
                 stmt3.setString(2, quyen);
                 stmt3.setString(3, taiKhoan.getMatKhau());
                 stmt3.setString(4, x.getMaNhanVien());
+                stmt3.setBoolean(5, taiKhoan.isLanDauDangNhap());
                 stmt3.executeUpdate();
             }
             con.commit();

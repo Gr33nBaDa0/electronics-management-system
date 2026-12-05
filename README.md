@@ -1,115 +1,43 @@
-# GREENSMART — HỆ THỐNG QUẢN LÝ CỬA HÀNG ĐIỆN MÁY
-> **Đồ án môn học:** Phát triển Ứng dụng (Application Development)  
-> **Trường:** Đại học Công nghiệp TP. Hồ Chí Minh (IUH) — Khoa Công nghệ Thông tin  
-> **Nhóm thực hiện:** Nhóm 12  
-> **Nền tảng công nghệ:** Java Swing (Desktop App) · JDBC · Microsoft SQL Server · Kiến trúc 3 lớp (3-Tier Architecture)
+# GreenSmart – Hệ thống quản lý siêu thị điện máy (Nhóm 12)
 
----
+Java Swing, JDBC, JasperReports 6.20.0 + OpenPDF (LGPL mã nguồn mở miễn phí thương mại) và Microsoft SQL Server (`sqljdbc42.jar`); project Eclipse chuẩn 3-Tier của **Nhóm 12**.
 
-## 📌 1. Giới thiệu Dự án
+## Tổng quan bản nâng cấp sau thuyết trình lần 1
 
-**GreenSmart** là phần mềm quản lý bán hàng và vận hành toàn diện cho chuỗi cửa hàng điện máy hiện đại (kinh doanh Tivi, Tủ lạnh, Máy giặt, Điều hòa, Thiết bị gia dụng...). Ứng dụng được thiết kế tối ưu cho mô hình bán lẻ tại quầy (POS), kiểm soát ca làm việc, đối soát tiền mặt, quản lý xuất nhập tồn kho, chăm sóc khách hàng tích điểm thành viên và báo cáo doanh thu trực quan.
+- **Chuẩn hóa CSDL lên 16 bảng (`database/GreenSmart_sql.sql`):**
+  - Phân biệt rõ **hàng quản lý theo Serial/IMEI từng máy** (`SanPham.QuanLySerial = 1` + bảng `SanPhamSerial`) và **hàng quản lý theo số lượng** (`QuanLySerial = 0`); mỗi sản phẩm có `MaVach` (EAN-13 / Code128) riêng.
+  - Khuyến mãi xuất phát từ **mục tiêu giải phóng hàng tồn kho** (`MucTieu`, `LoaiKhuyenMai` gồm `GIAM_PHAN_TRAM`, `GIAM_TIEN`, `MUA_TANG`) gắn với bảng `KhuyenMai_SanPham`; mỗi `HoaDon` chỉ áp dụng tối đa **1 chương trình khuyến mãi** (không cộng dồn).
+  - Kiểm soát ca làm việc theo Quầy (`MaQuay`), kiểm đếm chi tiết **số tờ 9 mệnh giá tiền VNĐ** (`MenhGiaDauCa`, `MenhGiaCuoiCa`), và ghi nhận nhật ký vào/ra (`NhatKyHeThong`).
+- **Kiến trúc chuẩn 3-Tier (`GUI` ↔ `BUS` ↔ `DAO` ↔ `SQL Server` — 77 file Java trong `src/`):**
+  - **`src/gui/` (Presentation Layer – 22 file):** Hiển thị giao diện người dùng, chỉ gọi sang tầng `bus`, tuyệt đối không gọi trực tiếp `dao` hay SQL.
+  - **`src/bus/` (Business Logic Layer – 18 file):** Kiểm tra toàn bộ ràng buộc nghiệp vụ, phân quyền, kiểm đếm 9 mệnh giá tiền, kiểm tra file CSV nhập kho, công thức tuổi tồn `DOI`, khóa 1 khuyến mãi/đơn, kiểm tra Serial đổi trả trước khi chuyển xuống `dao`.
+  - **`src/dao/` (Data Access Layer – 18 file):** Thực thi câu lệnh SQL `PreparedStatement` và quản lý giao dịch `TRANSACTION_SERIALIZABLE` với SQL Server (`66` sản phẩm / `11` ngành hàng chuẩn Điện Máy Xanh).
+  - **Đăng nhập & Ca làm việc:** Chặn ngay ngoài `DangNhap_GUI` nếu nhân viên `BAN_HANG` hôm nay không có ca làm việc (chỉ `ADMIN` vào tự do); buộc đổi mật khẩu lần đầu (`LanDauDangNhap = 1`); tách riêng 3 màn `CaHienTai_GUI`, `PhanCongCa_GUI`, `LichSuCaVaLog_GUI`.
+  - **Bán hàng POS (`BanHang_GUI`):** Bỏ lưới danh mục hình ảnh; bán bằng **Quét mã vạch / Serial (`Enter`)** kết hợp khung **Đề xuất tự động sản phẩm bán chạy** bấm 1 chạm; sinh **VietQR khóa cứng số tiền**; hóa đơn PDF (`D:\HoaDonGreenSmart`) in kèm `Serial/IMEI`.
+  - **2 màn Tra cứu chuyên biệt:** `TraCuuKhachHang_GUI` (Kiosk khách quét mã xem giá gốc, khuyến mãi, quà tặng, giá cuối; ẩn 100% giá nhập) và `TraCuuTuVan_GUI` (nhân viên lọc đồng thời đa tiêu chí + 3 bộ tính toán: *Giá lăn bánh*, *Trả góp tham khảo*, *So sánh 2–3 máy* + đẩy sang POS).
+  - **Kho & Sản phẩm:** Xem danh sách Serial từng máy, xuất **PDF Tem Mã vạch vector Code128B** (`BangMaVach_Demo.pdf`) để quét demo trực tiếp, nhập hàng bằng **file CSV mẫu cố định** có kiểm tra lỗi dòng/trùng Serial trước khi nạp, đổi trả kiểm tra đúng Serial hóa đơn gốc và thu hồi quà tặng `MUA_TANG` khi mất điều kiện.
+  - **2 Dashboard (`DashboardQuanLy_GUI` & `DashboardNhanVien_GUI`):** Bộ chọn kỳ thời gian rõ ràng, thẻ **Tiền mặt trong két hiện tại** (tách bạch với QR), thanh **Quy trình vận hành**, và công thức phân tích **Tuổi tồn kho & Vòng quay DOI** đưa sản phẩm dẫn đầu mỗi Loại hàng / Thương hiệu lên đầu.
 
----
+## Phân công độc lập 4 thành viên Nhóm 12 (77 file Java & 16 bảng SQL)
 
-## 🏛️ 2. Mô hình Kiến trúc 3 Lớp (3-Tier Architecture)
+| Thành viên | MSSV | Cụm chức năng & File phụ trách |
+|---|---|---|
+| **Huỳnh Vũ Trường** | `24689181` | `BanHang_GUI`, `ThanhToan_GUI`, `HoaDon_GUI`, `ChuongTrinhKhuyenMai_GUI`, `DashboardNhanVien_GUI`, `InHoaDon`, Entity + BUS + DAO của `HoaDon`, `ChiTietHoaDon`, `ChuongTrinhKhuyenMai` (+ `KhuyenMai_SanPham`). |
+| **Huỳnh Thái Trọng** | `24700991` | `main.App`, `DangNhap_GUI`, `MainFrame`, `NhanVien_GUI`, `CaLamViec_GUI`, `PhanCongCa_GUI`, `CaHienTai_GUI`, `LichSuCaVaLog_GUI`, Entity + BUS + DAO của `NhanVien`, `TaiKhoan`, `CaLamViec`, `PhanCongCa`, `NhatKyHeThong`. |
+| **Đào Tấn Tuyên** | `24696741` | `TraCuuKhachHang_GUI`, `TraCuuTuVan_GUI`, `KhachHang_GUI`, `PhieuDoiTra_GUI`, `TroGiup_GUI`, `GiaoDien`, Entity + BUS + DAO của `KhachHang`, `PhieuDoiTra`, `ChiTietDoiTra`. |
+| **Võ Văn Tuấn** | `24694721` | `ConnectDB`, `SanPham_GUI`, `PhieuNhapHang_GUI`, `DashboardQuanLy_GUI`, `BaoCao_GUI`, `SaoLuu_GUI`, Entity + BUS + DAO của `SanPham`, `SanPhamSerial`, `PhieuNhapHang`, `ChiTietPhieuNhapHang`, `Dashboard`, `BaoCao`, `SaoLuu`, `database/GreenSmart_sql.sql`. |
 
-Dự án được xây dựng chuẩn mực theo mô hình 3 lớp phân tách rõ ràng trách nhiệm:
+## Mở và chạy trên Eclipse & SQL Server
 
-```
-[ Giao diện người dùng (Presentation Layer) ]
-        │  src/gui/  (17 màn hình Swing: POS, Hóa đơn, Nhập hàng, Đổi trả, Báo cáo...)
-        │  src/util/ (Tiện ích giao diện, render bảng biểu, VietQR, In hóa đơn)
-        ▼
-[ Lớp Nghiệp vụ & Truy xuất Dữ liệu (Business & DAO Layer) ]
-        │  src/entity/ (13 thực thể nghiệp vụ với ràng buộc dữ liệu & logic tính toán)
-        │  src/dao/    (16 lớp DAO xử lý Transaction Isolation, Khóa chống trùng lập)
-        │  src/connectDB/ (Kết nối Singleton, tự động cấu hình bảo mật TLS 1.0/1.2/1.3)
-        ▼
-[ Lớp Cơ sở Dữ liệu (Database Layer) ]
-        └─ database/GreenSmart_sql.sql (13 bảng, UDF kiểm tra thời gian, Khóa ngoại CASCADE, CHECK ràng buộc toàn vẹn)
-```
+1. Mở `database/GreenSmart_sql.sql` bằng SSMS và chạy toàn bộ script để tạo/làm mới 16 bảng cùng dữ liệu mẫu đồng bộ.
+2. Kiểm tra thông tin kết nối SQL Server trong `src/connectDB/ConnectDB.java` (mặc định `localhost:1433`, database `GreenSmart`).
+3. Trong Eclipse: chọn project → **F5 (Refresh) → Project → Clean**, sau đó chạy `main.App`.
 
----
+### Tài khoản mẫu để chạy & demo
 
-## 🌟 3. Danh sách Chức năng Chính (Use Cases)
-
-### 🔹 Phân hệ Bán hàng & Thu ngân (POS)
-- **Lưới sản phẩm trực quan:** Hiển thị danh mục theo nhóm hàng kèm hình ảnh từ `resource/sanpham/` và thông số kỹ thuật.
-- **Giỏ hàng linh hoạt:** Thêm, bớt, sửa số lượng, tự động tính thuế VAT (10%), chiết khấu khuyến mãi theo chương trình.
-- **Thanh toán đa phương thức:**
-  - **Tiền mặt:** Nhập tiền khách đưa, tự động tính tiền thừa trả khách.
-  - **Chuyển khoản QR (VietQR):** Tích hợp sinh mã QR động ngân hàng thực tế từ `vietqr.io` với số tiền và nội dung đơn hàng.
-- **In hóa đơn:** Hỗ trợ xem trước và in phiếu tính tiền chi tiết.
-
-### 🔹 Phân hệ Vận hành & Ca làm việc
-- **Quản lý ca trực:** Phân công theo 3 ca: Ca sáng (CA01), Ca chiều (CA02), Ca tối (CA03).
-- **Mở ca & Đóng ca đối soát:** Ghi nhận tiền quỹ đầu ca, chốt tiền mặt thực đếm cuối ca, tự động tính tiền mặt lý thuyết và độ lệch quỹ.
-
-### 🔹 Phân hệ Kho & Sản phẩm
-- **Quản lý danh mục:** Thêm mới, cập nhật giá bán, thông số kỹ thuật, hình ảnh và trạng thái kinh doanh.
-- **Phiếu nhập hàng:** Quy trình 2 bước: Nhân viên lập phiếu tạm `Chờ duyệt` -> Quản lý kiểm duyệt và xác nhận nhập kho thực tế (tự động tăng tồn kho).
-
-### 🔹 Phân hệ Khách hàng & Khuyến mãi
-- **Tích điểm tự động:** Tích lũy điểm sau mỗi đơn hàng (1 điểm = 1.000 VNĐ giảm giá).
-- **Phân hạng hội viên:** Tự động thăng hạng: *Chuẩn* -> *Thân thiết* -> *VIP*.
-- **Chương trình khuyến mãi:** Thiết lập mức giảm giá (%) theo thời hạn áp dụng cụ thể.
-
-### 🔹 Phân hệ Đổi trả Hàng hóa
-- Tiếp nhận yêu cầu đổi trả theo hóa đơn gốc trong thời hạn quy định (7 - 14 ngày).
-- Kiểm tra tình trạng nguyên vẹn/lỗi, quản lý phê duyệt và hoàn tiền kèm điều chỉnh điểm thưởng.
-
-### 🔹 Phân hệ Báo cáo & Thống kê
-- Thống kê doanh thu theo ngày, khoảng thời gian hoặc theo từng ca làm việc.
-- Bảng xếp hạng sản phẩm bán chạy nhất.
-- Xuất dữ liệu bảng biểu ra file định dạng **CSV (UTF-8 BOM)** mở được trực tiếp trên Excel không lỗi font.
-
----
-
-## 👥 4. Phân quyền Người dùng (Role-Based Access Control)
-
-| Tính năng | Quản lý (`ADMIN`) | Nhân viên Bán hàng (`BAN_HANG`) |
-|---|:---:|:---:|
-| Bán hàng POS & Lập hóa đơn | ✅ | ✅ |
-| Khách hàng & Tra cứu sản phẩm | ✅ | ✅ |
-| Mở ca / Đóng ca trực của mình | ✅ | ✅ |
-| Lập phiếu nhập hàng & Đổi trả | ✅ | ✅ |
-| **Duyệt phiếu nhập kho & Phê duyệt đổi trả** | ✅ | ❌ |
-| **Quản lý nhân viên & Cấp tài khoản** | ✅ | ❌ |
-| **Thiết lập Khuyến mãi & Phân công ca** | ✅ | ❌ |
-| **Báo cáo doanh thu & Xuất CSV** | ✅ | ❌ |
-| **Sao lưu cơ sở dữ liệu** | ✅ | ❌ |
-
----
-
-## 🚀 5. Hướng dẫn Cài đặt & Chạy Ứng dụng
-
-### Yêu cầu môi trường
-- **Java Development Kit (JDK):** JDK 17 hoặc JDK 21 trở lên.
-- **Hệ quản trị CSDL:** Microsoft SQL Server 2014 / 2016 / 2019 / 2022.
-- **IDE khuyên dùng:** Eclipse IDE for Java Developers, IntelliJ IDEA, hoặc NetBeans.
-
-### Các bước thực hiện
-
-#### Bước 1: Nạp Cơ sở Dữ liệu
-1. Mở **SQL Server Management Studio (SSMS)** và kết nối tới SQL Server của bạn.
-2. Mở file script `database/GreenSmart_sql.sql`.
-3. Bấm **Execute (F5)** để tự động tạo cơ sở dữ liệu `GreenSmart`, toàn bộ 13 bảng ràng buộc toàn vẹn và nạp dữ liệu mẫu ban đầu.
-
-#### Bước 2: Cấu hình Kết nối CSDL
-Mở file `src/connectDB/ConnectDB.java` và kiểm tra tài khoản SQL Server của máy bạn:
-```java
-String url = "jdbc:sqlserver://localhost:1433;databaseName=GreenSmart;trustServerCertificate=true;encrypt=false;";
-String user = "sa";
-String password = "your_sql_password"; // Thay bằng mật khẩu sa trên máy bạn
-```
-
-#### Bước 3: Chạy Ứng dụng
-1. Mở project trong Eclipse / IntelliJ.
-2. Tìm tới file `src/main/Main.java`.
-3. Nhấp chuột phải chọn **Run As -> Java Application**.
-
-### Tài khoản đăng nhập thử nghiệm:
-- **Tài khoản Quản lý:** `QL001` / Mật khẩu: `Green@123`
-- **Tài khoản Bán hàng:** `NV001` / Mật khẩu: `Green@123`
-- **Tài khoản Bán hàng 2:** `NV002` / Mật khẩu: `Green@123`
+| Tên đăng nhập | Mật khẩu | Quyền | Kịch bản mẫu sẵn có |
+|---|---|---|---|
+| `QL001` | `Green@123` | Quản lý (`ADMIN`) | Đăng nhập mọi lúc không cần ca; duyệt phiếu, tạo KM xả tồn, xuất PDF tem mã vạch, xem Dashboard & Log. |
+| `NV001` | `Green@123` | Bán hàng (`BAN_HANG`) | Có ca hôm nay đang mở sẵn tại `QUAY_01` → vào thẳng trong ca để bán POS / tra cứu / đổi trả. |
+| `NV002` | `Green@123` | Bán hàng (`BAN_HANG`) | Có ca hôm nay `Chưa mở` tại `QUAY_02` → bật bảng kiểm đếm số tờ 9 mệnh giá tiền đầu ca khi đăng nhập. |
+| `NV003` | `Green@123` | Bán hàng (`BAN_HANG`) | Bật `LanDauDangNhap = 1` và không có ca hôm nay → demo bắt đổi mật khẩu lần đầu và chặn khi không có ca. |

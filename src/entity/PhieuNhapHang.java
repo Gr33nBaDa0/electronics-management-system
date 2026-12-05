@@ -123,6 +123,12 @@ public class PhieuNhapHang {
         this.lyDoTuChoi = lyDoTuChoi;
     }
 
+    public double getTongTienNhap(java.util.List<ChiTietPhieuNhapHang> ds) {
+        double tong = 0;
+        for (ChiTietPhieuNhapHang d : ds) tong = HoaDon.lamTronTien(tong + d.getThanhTien());
+        return tong;
+    }
+
     @Override
     public String toString() {
         return String.valueOf(maPhieuNhap);

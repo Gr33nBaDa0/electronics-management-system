@@ -1,5 +1,7 @@
 package entity;
 
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
 public class SanPham {
     private String maSanPham;
@@ -14,6 +16,9 @@ public class SanPham {
     private int thoiHanBaoHanh;
     private int soLuongTon;
     private String hinhAnh;
+    private String maVach;
+    private boolean quanLySerial;
+    private LocalDate ngayNhapGanNhat;
 
     public SanPham() {}
 
@@ -21,60 +26,34 @@ public class SanPham {
         this.maSanPham = maSanPham;
     }
 
-    public SanPham(
-            String maSanPham,
-            String tenSanPham,
-            String loaiHang,
-            String thuongHieu,
-            double donGiaBan,
-            double giaNhap,
-            String thongSoKiThuat,
-            String xuatXu,
-            String trangThai,
-            int thoiHanBaoHanh,
-            int soLuongTon) {
-        this.maSanPham = maSanPham;
-        this.tenSanPham = tenSanPham;
-        this.loaiHang = loaiHang;
-        this.thuongHieu = thuongHieu;
-        this.donGiaBan = donGiaBan;
-        this.giaNhap = giaNhap;
-        this.thongSoKiThuat = thongSoKiThuat;
-        this.xuatXu = xuatXu;
-        this.trangThai = trangThai;
-        this.thoiHanBaoHanh = thoiHanBaoHanh;
-        this.soLuongTon = soLuongTon;
+    public SanPham(String maSanPham, String tenSanPham, String loaiHang, String thuongHieu, double donGiaBan,
+			double giaNhap, String thongSoKiThuat, String xuatXu, String trangThai, int thoiHanBaoHanh, int soLuongTon,
+			String hinhAnh) {
+		this.maSanPham = maSanPham;
+		this.tenSanPham = tenSanPham;
+		this.loaiHang = loaiHang;
+		this.thuongHieu = thuongHieu;
+		this.donGiaBan = donGiaBan;
+		this.giaNhap = giaNhap;
+		this.thongSoKiThuat = thongSoKiThuat;
+		this.xuatXu = xuatXu;
+		this.trangThai = trangThai;
+		this.thoiHanBaoHanh = thoiHanBaoHanh;
+		this.soLuongTon = soLuongTon;
+		this.hinhAnh = hinhAnh;
+	}
+
+    public SanPham(String maSanPham, String tenSanPham, String loaiHang, String thuongHieu, double donGiaBan,
+            double giaNhap, String thongSoKiThuat, String xuatXu, String trangThai, int thoiHanBaoHanh, int soLuongTon,
+            String hinhAnh, String maVach, boolean quanLySerial, LocalDate ngayNhapGanNhat) {
+        this(maSanPham, tenSanPham, loaiHang, thuongHieu, donGiaBan, giaNhap, thongSoKiThuat, xuatXu, trangThai,
+                thoiHanBaoHanh, soLuongTon, hinhAnh);
+        this.maVach = maVach;
+        this.quanLySerial = quanLySerial;
+        this.ngayNhapGanNhat = ngayNhapGanNhat;
     }
 
-    public SanPham(
-            String maSanPham,
-            String tenSanPham,
-            String loaiHang,
-            String thuongHieu,
-            double donGiaBan,
-            double giaNhap,
-            String thongSoKiThuat,
-            String xuatXu,
-            String trangThai,
-            int thoiHanBaoHanh,
-            int soLuongTon,
-            String hinhAnh) {
-        this(
-                maSanPham,
-                tenSanPham,
-                loaiHang,
-                thuongHieu,
-                donGiaBan,
-                giaNhap,
-                thongSoKiThuat,
-                xuatXu,
-                trangThai,
-                thoiHanBaoHanh,
-                soLuongTon);
-        this.hinhAnh = hinhAnh;
-    }
-
-    public String getMaSanPham() {
+	public String getMaSanPham() {
         return maSanPham;
     }
 
@@ -168,6 +147,57 @@ public class SanPham {
 
     public void setSoLuongTon(int soLuongTon) {
         this.soLuongTon = soLuongTon;
+    }
+
+    public String getMaVach() {
+        return maVach;
+    }
+
+    public void setMaVach(String maVach) {
+        this.maVach = maVach;
+    }
+
+    public boolean isQuanLySerial() {
+        return quanLySerial;
+    }
+
+    public void setQuanLySerial(boolean quanLySerial) {
+        this.quanLySerial = quanLySerial;
+    }
+
+    public LocalDate getNgayNhapGanNhat() {
+        return ngayNhapGanNhat;
+    }
+
+    public void setNgayNhapGanNhat(LocalDate ngayNhapGanNhat) {
+        this.ngayNhapGanNhat = ngayNhapGanNhat;
+    }
+
+    public int getSoNgayTon(LocalDate homNay) {
+        if (ngayNhapGanNhat == null || homNay == null) {
+            return 0;
+        }
+        return Math.max(0, (int) ChronoUnit.DAYS.between(ngayNhapGanNhat, homNay));
+    }
+
+    public boolean isTonThap() { return soLuongTon <= 5; }
+    public String getCanhBaoTonKho() {
+        return soLuongTon == 0 ? "Hết hàng" : isTonThap() ? "Tồn thấp" : "Còn hàng";
+    }
+    /** DAO cung cấp các dòng đã lọc theo khoảng ngày báo cáo. */
+    public int getSoLuongDaBan(java.util.List<ChiTietHoaDon> ds) {
+        int tong = 0;
+        for (ChiTietHoaDon d : ds)
+            if (maSanPham.equals(d.getSanPham().getMaSanPham())
+                    && "Đã thanh toán".equals(d.getHoaDon().getTrangThaiThanhToan())) tong += d.getSoLuong();
+        return tong;
+    }
+    public int getSoLuongDaTra(java.util.List<ChiTietDoiTra> ds) {
+        int tong = 0;
+        for (ChiTietDoiTra d : ds)
+            if (maSanPham.equals(d.getChiTietHoaDon().getSanPham().getMaSanPham())
+                    && d.getPhieuDoiTra() != null && "Hoàn tất".equals(d.getPhieuDoiTra().getTrangThai())) tong += d.getSoLuongTra();
+        return tong;
     }
 
     @Override

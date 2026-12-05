@@ -2,8 +2,8 @@ package gui;
 
 import connectDB.ConnectDB;
 
-import dao.NhanVien_DAO;
-import dao.TaiKhoan_DAO;
+import bus.NhanVien_BUS;
+import bus.TaiKhoan_BUS;
 
 import entity.NhanVien;
 import entity.TaiKhoan;
@@ -53,8 +53,8 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
             email = new JTextField(15),
             diaChi = new JTextField(15),
             cccd = new JTextField(15),
-            sinh = new JTextField("2000-01-01", 12),
-            vaoLam = new JTextField(LocalDate.now().toString(), 12),
+            sinh = new JTextField("01/01/2000", 12),
+            vaoLam = new JTextField(GiaoDien.ngayVN(LocalDate.now()), 12),
             user = new JTextField(12),
             txtTim = new JTextField(18);
     private final JPasswordField pass = new JPasswordField(12);
@@ -66,7 +66,7 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
             btnXoa = taoNut("Xóa"),
             btnTim = taoNut("Tìm"),
             btnAnh = taoNut("Chọn ảnh thẻ"),
-            btnReset = taoNut("Đặt lại mật khẩu"),
+            btnCapLaiMK = taoNut("Cấp lại mật khẩu tạm"),
             btnTai = taoNut("Tải lại / bỏ lọc");
     private final JLabel lblAnh = new JLabel("Chưa chọn ảnh"), lblTong = new JLabel();
     private final DefaultTableModel model =
@@ -88,10 +88,8 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
 
         btnLuu.setText("Lưu");
         btnAnh.setText("Chọn ảnh");
-        btnLuu.setPreferredSize(new Dimension(94, 38));
-        btnAnh.setPreferredSize(new Dimension(112, 38));
-        sinh.setToolTipText("Ngày sinh: yyyy-MM-dd");
-        vaoLam.setToolTipText("Ngày vào làm: yyyy-MM-dd");
+        sinh.setToolTipText("Ngày sinh: dd/MM/yyyy");
+        vaoLam.setToolTipText("Ngày vào làm: dd/MM/yyyy");
         JPanel form =
                 GiaoDien.form(
                         2,
@@ -119,14 +117,19 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
                         user,
                         "Mật khẩu mới",
                         pass);
+        boolean admin = tk != null && "ADMIN".equals(tk.getQuyen());
+        JPanel thaoTacTrai =
+                admin
+                        ? GiaoDien.doc(
+                                taoDong(btnAnh, lblAnh),
+                                taoDong(btnMoi, btnLuu, btnXoa),
+                                taoDong(btnCapLaiMK))
+                        : GiaoDien.doc(taoDong(btnAnh, lblAnh));
         JPanel trai =
                 GiaoDien.the(
                         "Hồ sơ nhân viên",
                         GiaoDien.cuonForm(form),
-                        GiaoDien.doc(
-                                taoDong(btnAnh, lblAnh),
-                                taoDong(btnMoi, btnLuu, btnXoa),
-                                taoDong(btnReset)));
+                        thaoTacTrai);
         JPanel danhSach = new JPanel(new BorderLayout(0, 12));
         danhSach.setOpaque(false);
         danhSach.add(
@@ -138,12 +141,17 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
         JPanel phai = GiaoDien.the("Danh sách nhân viên", danhSach, taoDong(lblTong));
         trai.setMinimumSize(new Dimension(360, 180));
         phai.setMinimumSize(new Dimension(400, 180));
-        add(
-                GiaoDien.tach(javax.swing.JSplitPane.HORIZONTAL_SPLIT, trai, phai, .44),
-                BorderLayout.CENTER);
+        if (admin) {
+            add(
+                    GiaoDien.tach(javax.swing.JSplitPane.HORIZONTAL_SPLIT, trai, phai, .44),
+                    BorderLayout.CENTER);
+        } else {
+            add(phai, BorderLayout.CENTER);
+        }
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         GiaoDien.trangTri(this);
-        for (JButton b : new JButton[] {btnMoi, btnLuu, btnXoa, btnAnh, btnReset, btnTim, btnTai})
+        for (JButton b :
+                new JButton[] {btnMoi, btnLuu, btnXoa, btnAnh, btnCapLaiMK, btnTim, btnTai})
             b.addActionListener(this);
         table.getSelectionModel()
                 .addListSelectionListener(
@@ -162,7 +170,7 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
                 ConnectDB.getInstance().connect();
             }
 
-            List<NhanVien> list = new NhanVien_DAO().getAllNhanVien();
+            List<NhanVien> list = new NhanVien_BUS().getAllNhanVien();
             ds = list;
 
             String tim = txtTim.getText().toLowerCase(java.util.Locale.ROOT);
@@ -182,19 +190,21 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
                             n.getEmail(),
                             n.getSoCCCD(),
                             n.getGioiTinh(),
-                            n.getNgaySinh(),
-                            n.getNgayBatDauLV()
+                            GiaoDien.ngayVN(n.getNgaySinh()),
+                            GiaoDien.ngayVN(n.getNgayBatDauLV())
                         });
             }
             lblTong.setText("Tổng: " + hienThi.size() + " nhân viên");
 
         } catch (SQLException e) {
             e.printStackTrace();
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Lỗi tải dữ liệu SQL:\n" + e.getMessage(),
-                    "Lỗi SQL",
-                    JOptionPane.ERROR_MESSAGE);
+            if (isShowing()) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Lỗi tải dữ liệu SQL:\n" + e.getMessage(),
+                        "Lỗi SQL",
+                        JOptionPane.ERROR_MESSAGE);
+            }
         } catch (IllegalArgumentException e) {
             JOptionPane.showMessageDialog(
                     this, e.getMessage(), "Thông báo", JOptionPane.WARNING_MESSAGE);
@@ -215,8 +225,8 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
         diaChi.setText(n.getDiaChi());
         cccd.setText(n.getSoCCCD());
         gioiTinh.setSelectedItem(n.getGioiTinh());
-        sinh.setText(String.valueOf(n.getNgaySinh()));
-        vaoLam.setText(String.valueOf(n.getNgayBatDauLV()));
+        sinh.setText(GiaoDien.ngayVN(n.getNgaySinh()));
+        vaoLam.setText(GiaoDien.ngayVN(n.getNgayBatDauLV()));
         anh = n.getHinhTheNV();
         lblAnh.setText(anh == null ? "Chưa có ảnh" : "Có ảnh thẻ");
         user.setText("");
@@ -253,24 +263,25 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
         n.setSoCCCD(cccd.getText());
         n.setHinhTheNV(anh);
         n.setGioiTinh((String) gioiTinh.getSelectedItem());
-        n.setNgaySinh(LocalDate.parse(sinh.getText()));
-        n.setNgayBatDauLV(LocalDate.parse(vaoLam.getText()));
-        TaiKhoan a = null;
+        n.setNgaySinh(GiaoDien.docNgayVN(sinh.getText(), "Ngày sinh"));
+        n.setNgayBatDauLV(GiaoDien.docNgayVN(vaoLam.getText(), "Ngày vào làm"));
+        TaiKhoan tkMoi = null;
         if (maCu == null) {
             String mk = new String(pass.getPassword());
             kiemTraDoDai(user.getText(), 5, "tên đăng nhập");
             kiemTraDoDai(mk, 128, "mật khẩu");
-            a =
+            tkMoi =
                     new TaiKhoan(
                             user.getText().trim(),
                             "Quản lý".equals(n.getVaiTro()) ? "ADMIN" : "BAN_HANG",
                             mk,
                             n);
+            tkMoi.setLanDauDangNhap(true);
         }
         if (maCu == null) {
-            new NhanVien_DAO().insertNhanVien(n, a, tk);
+            new NhanVien_BUS().insertNhanVien(n, tkMoi, tk);
         } else {
-            new NhanVien_DAO().updateNhanVien(n, tk);
+            new NhanVien_BUS().updateNhanVien(n, tk);
         }
         moi();
         loadDataToTable();
@@ -300,24 +311,49 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
             } else if (o.equals(btnXoa)) {
                 if (maCu == null) throw new IllegalArgumentException("Chọn nhân viên.");
                 if (xacNhan(this, "Xóa hồ sơ và tài khoản chưa có lịch sử?")) {
-                    new NhanVien_DAO().deleteNhanVien(maCu, tk);
+                    new NhanVien_BUS().deleteNhanVien(maCu, tk);
                     moi();
                     loadDataToTable();
                 }
-            } else if (o.equals(btnReset)) {
-                if (maCu == null) throw new IllegalArgumentException("Chọn nhân viên.");
+            } else if (o.equals(btnCapLaiMK)) {
+                if (tk == null || !"ADMIN".equals(tk.getQuyen())) {
+                    throw new IllegalArgumentException(
+                            "Chỉ Quản lý mới được cấp lại mật khẩu tạm.");
+                }
+                if (maCu == null) {
+                    throw new IllegalArgumentException(
+                            "Vui lòng chọn nhân viên cần cấp lại mật khẩu tạm.");
+                }
                 String username = null;
-                for (TaiKhoan a : new TaiKhoan_DAO().getAllTaiKhoan(tk))
-                    if (maCu.equals(a.getNhanVien().getMaNhanVien())) username = a.getTenDangNhap();
-                if (username == null) throw new IllegalArgumentException("Chưa có tài khoản.");
-                JPasswordField f = new JPasswordField();
-                if (JOptionPane.showConfirmDialog(
+                for (TaiKhoan a : new TaiKhoan_BUS().getAllTaiKhoan(tk)) {
+                    if (maCu.equals(a.getNhanVien().getMaNhanVien())) {
+                        username = a.getTenDangNhap();
+                        break;
+                    }
+                }
+                if (username == null) {
+                    throw new IllegalArgumentException("Nhân viên này chưa có tài khoản.");
+                }
+                String mkTam =
+                        JOptionPane.showInputDialog(
                                 this,
-                                f,
-                                "Mật khẩu mới của " + username,
-                                JOptionPane.OK_CANCEL_OPTION)
-                        == JOptionPane.OK_OPTION)
-                    new TaiKhoan_DAO().updateMatKhau(username, new String(f.getPassword()), tk);
+                                "Nhập mật khẩu tạm cấp lại cho tài khoản "
+                                        + username
+                                        + "\n(Nhân viên sẽ buộc đổi mật khẩu ở lần đăng nhập kế"
+                                        + " tiếp):",
+                                "Green@123");
+                if (mkTam != null) {
+                    kiemTraDoDai(mkTam, 128, "mật khẩu tạm");
+                    new TaiKhoan_BUS().capLaiMatKhauMacDinh(username, mkTam, tk);
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Đã cấp lại mật khẩu tạm cho tài khoản "
+                                    + username
+                                    + ".\nNhân viên sẽ bắt buộc đổi mật khẩu khi đăng nhập lần"
+                                    + " tới.",
+                            "Thông báo",
+                            JOptionPane.INFORMATION_MESSAGE);
+                }
             }
         } catch (java.sql.SQLException ex) {
             ex.printStackTrace();
@@ -379,7 +415,16 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
     }
 
     private void ganPhimTat() {
-        GiaoDien.phimTatChuan(this, btnMoi, btnLuu, btnXoa, btnTai, txtTim);
-        GiaoDien.phimTat(this, "ctrl R", btnReset);
+        boolean admin = tk != null && "ADMIN".equals(tk.getQuyen());
+        GiaoDien.phimTatChuan(
+                this,
+                admin ? btnMoi : null,
+                admin ? btnLuu : null,
+                admin ? btnXoa : null,
+                btnTai,
+                txtTim);
+        if (admin) {
+            GiaoDien.phimTat(this, "ctrl R", btnCapLaiMK);
+        }
     }
 }

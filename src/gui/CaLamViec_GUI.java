@@ -2,7 +2,7 @@ package gui;
 
 import connectDB.ConnectDB;
 
-import dao.CaLamViec_DAO;
+import bus.CaLamViec_BUS;
 
 import entity.CaLamViec;
 import entity.TaiKhoan;
@@ -111,7 +111,7 @@ public class CaLamViec_GUI extends JPanel implements ActionListener {
                 ConnectDB.getInstance().connect();
             }
 
-            List<CaLamViec> list = new CaLamViec_DAO().getAllCaLamViec();
+            List<CaLamViec> list = new CaLamViec_BUS().getAllCaLamViec();
             ds = list;
             for (CaLamViec c : list)
                 model.addRow(
@@ -153,15 +153,15 @@ public class CaLamViec_GUI extends JPanel implements ActionListener {
                                 LocalTime.parse(batDau.getText().trim()),
                                 LocalTime.parse(ketThuc.getText().trim()));
                 if (them) {
-                    new CaLamViec_DAO().insertCaLamViec(c, tk);
+                    new CaLamViec_BUS().insertCaLamViec(c, tk);
                 } else {
-                    new CaLamViec_DAO().updateCaLamViec(c, tk);
+                    new CaLamViec_BUS().updateCaLamViec(c, tk);
                 }
                 loadDataToTable();
             } else if (o.equals(btnXoa)) {
                 if (them) throw new IllegalArgumentException("Chọn ca.");
                 if (xacNhan(this, "Xóa ca chưa có phân công?")) {
-                    new CaLamViec_DAO().deleteCaLamViec(ma.getText(), tk);
+                    new CaLamViec_BUS().deleteCaLamViec(ma.getText(), tk);
                     loadDataToTable();
                 }
             }

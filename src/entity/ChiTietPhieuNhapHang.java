@@ -1,11 +1,14 @@
 package entity;
 
+import java.util.ArrayList;
+import java.util.List;
 
 public class ChiTietPhieuNhapHang {
     private PhieuNhapHang phieuNhapHang;
     private SanPham sanPham;
     private int soLuong;
     private double donGiaNhap;
+    private String danhSachSerialTam;
 
     public ChiTietPhieuNhapHang() {}
 
@@ -19,6 +22,16 @@ public class ChiTietPhieuNhapHang {
         this.sanPham = sanPham;
         this.soLuong = soLuong;
         this.donGiaNhap = donGiaNhap;
+    }
+
+    public ChiTietPhieuNhapHang(
+            PhieuNhapHang phieuNhapHang,
+            SanPham sanPham,
+            int soLuong,
+            double donGiaNhap,
+            String danhSachSerialTam) {
+        this(phieuNhapHang, sanPham, soLuong, donGiaNhap);
+        this.danhSachSerialTam = danhSachSerialTam;
     }
 
     public PhieuNhapHang getPhieuNhapHang() {
@@ -51,6 +64,29 @@ public class ChiTietPhieuNhapHang {
 
     public void setDonGiaNhap(double donGiaNhap) {
         this.donGiaNhap = donGiaNhap;
+    }
+
+    public String getDanhSachSerialTam() {
+        return danhSachSerialTam;
+    }
+
+    public void setDanhSachSerialTam(String danhSachSerialTam) {
+        this.danhSachSerialTam = danhSachSerialTam;
+    }
+
+    public List<String> tachDanhSachSerial() {
+        List<String> ketQua = new ArrayList<>();
+        if (danhSachSerialTam == null || danhSachSerialTam.trim().isEmpty()) {
+            return ketQua;
+        }
+        String[] phan = danhSachSerialTam.split("[;,\\n\\r]+");
+        for (String p : phan) {
+            String so = p.trim();
+            if (!so.isEmpty()) {
+                ketQua.add(so);
+            }
+        }
+        return ketQua;
     }
 
     public double getThanhTien() {

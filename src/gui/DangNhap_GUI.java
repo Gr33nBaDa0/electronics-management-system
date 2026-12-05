@@ -2,20 +2,30 @@ package gui;
 
 import connectDB.ConnectDB;
 
-import dao.TaiKhoan_DAO;
+import bus.NhatKyHeThong_BUS;
+import bus.PhanCongCa_BUS;
+import bus.TaiKhoan_BUS;
 
+import entity.CaLamViec;
+import entity.PhanCongCa;
 import entity.TaiKhoan;
 
 import until.GiaoDien;
+import until.InHoaDon;
 
+import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Dialog;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusAdapter;
@@ -25,19 +35,33 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.sql.SQLException;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.time.LocalDate;
+import java.util.Locale;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JFormattedTextField;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
+import javax.swing.JSpinner;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 public class DangNhap_GUI extends JFrame implements ActionListener {
     private static final long serialVersionUID = 1L;
@@ -298,17 +322,9 @@ public class DangNhap_GUI extends JFrame implements ActionListener {
             if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
                 ConnectDB.getInstance().connect();
             }
-            TaiKhoan_DAO dao = new TaiKhoan_DAO();
-            TaiKhoan tk = dao.kiemTraDangNhap(user, pass);
-            if (tk != null) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Đăng nhập thành công!",
-                        "Thông báo",
-                        JOptionPane.INFORMATION_MESSAGE);
-                new MainFrame(tk).setVisible(true);
-                dispose();
-            } else {
+            TaiKhoan_BUS tkBus = new TaiKhoan_BUS();
+            TaiKhoan tk = tkBus.kiemTraDangNhap(user, pass);
+            if (tk == null) {
                 lblStatus.setForeground(MAU_LOI);
                 lblStatus.setText("Tài khoản hoặc mật khẩu không chính xác.");
                 JOptionPane.showMessageDialog(
@@ -318,19 +334,778 @@ public class DangNhap_GUI extends JFrame implements ActionListener {
                         JOptionPane.ERROR_MESSAGE);
                 txtPassword.setText("");
                 txtPassword.requestFocusInWindow();
+                return;
+            }
+
+            // 1. Đổi mật khẩu bắt buộc khi đăng nhập lần đầu (hoặc sau khi Admin cấp lại)
+            if (tk.isLanDauDangNhap()) {
+                boolean daDoi = hienHopThoaiDoiMatKhauLanDau(tk, pass, tkBus);
+                if (!daDoi) {
+                    lblStatus.setForeground(MAU_LOI);
+                    lblStatus.setText("Cần đổi mật khẩu lần đầu trước khi sử dụng hệ thống.");
+                    return;
+                }
+            }
+
+            NhatKyHeThong_BUS logBus = new NhatKyHeThong_BUS();
+
+            // 2. Tài khoản ADMIN: ghi log và vào thẳng MainFrame
+            if ("ADMIN".equals(tk.getQuyen())) {
+                logBus.ghiLog(
+                        tk.getTenDangNhap(),
+                        null,
+                        "Đăng nhập",
+                        "Quản lý " + tk.getNhanVien().getHoTen() + " đăng nhập hệ thống");
+                new MainFrame(tk).setVisible(true);
+                dispose();
+                return;
+            }
+
+            // 3. Tài khoản BAN_HANG: bắt buộc kiểm tra ca làm việc và quầy thu ngân
+            if ("BAN_HANG".equals(tk.getQuyen())) {
+                String maNV = tk.getNhanVien().getMaNhanVien();
+                PhanCongCa_BUS pcBus = new PhanCongCa_BUS();
+                LocalDate homNay = LocalDate.now();
+
+                // Kiểm tra các ca đang mở (xử lý dứt điểm ca cũ quên đóng từ ngày trước nếu có)
+                PhanCongCa caDangMo = pcBus.timCaDangMoCuaNhanVien(maNV);
+                while (caDangMo != null
+                        && caDangMo.getNgay() != null
+                        && caDangMo.getNgay().isBefore(homNay)) {
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Bạn còn ca làm việc từ ngày "
+                                    + GiaoDien.ngayVN(caDangMo.getNgay())
+                                    + " ("
+                                    + caDangMo.getMaPhanCong()
+                                    + ") chưa kết ca!\n"
+                                    + "Vui lòng kiểm đếm 9 mệnh giá tiền cuối ca để đóng ca cũ"
+                                    + " trước khi làm việc hôm nay.",
+                            "Cảnh báo ca cũ chưa đóng",
+                            JOptionPane.WARNING_MESSAGE);
+                    double tienLyThuyetCu = pcBus.tienLyThuyet(caDangMo.getMaPhanCong(), tk);
+                    StringBuilder giaiTrinhCu = new StringBuilder();
+                    int[] soToCuoiCaCu =
+                            hienHopThoaiKiemDemMenhGia(
+                                    this,
+                                    "Kiểm đếm 9 mệnh giá – Đóng ca cũ ngày "
+                                            + GiaoDien.ngayVN(caDangMo.getNgay()),
+                                    taoThongTinCa(caDangMo, tk),
+                                    Double.valueOf(tienLyThuyetCu),
+                                    giaiTrinhCu);
+                    if (soToCuoiCaCu == null) {
+                        lblStatus.setForeground(MAU_LOI);
+                        lblStatus.setText(
+                                "Bắt buộc đóng ca cũ ngày "
+                                        + GiaoDien.ngayVN(caDangMo.getNgay())
+                                        + " trước khi vào làm việc!");
+                        return;
+                    }
+                    pcBus.dongCaVoiMenhGia(
+                            caDangMo.getMaPhanCong(),
+                            soToCuoiCaCu,
+                            giaiTrinhCu.toString(),
+                            tk);
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Đã đối soát và đóng ca cũ ("
+                                    + caDangMo.getMaPhanCong()
+                                    + ") thành công!",
+                            "Thông báo",
+                            JOptionPane.INFORMATION_MESSAGE);
+                    caDangMo = pcBus.timCaDangMoCuaNhanVien(maNV);
+                }
+
+                // Nếu đã có ca Đang mở của hôm nay -> ghi log và vào thẳng MainFrame
+                if (caDangMo != null) {
+                    logBus.ghiLog(
+                            tk.getTenDangNhap(),
+                            caDangMo.getMaPhanCong(),
+                            "Đăng nhập vào ca",
+                            "Đăng nhập vào ca đang mở tại " + tenQuayHienThi(caDangMo.getMaQuay()));
+                    new MainFrame(tk).setVisible(true);
+                    dispose();
+                    return;
+                }
+
+                // Chưa có ca mở -> tìm ca được phân công hôm nay
+                PhanCongCa caHomNay = pcBus.timCaHomNayDeDangNhap(maNV, homNay);
+                if (caHomNay == null) {
+                    lblStatus.setForeground(MAU_LOI);
+                    lblStatus.setText("Hôm nay không có ca làm việc!");
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Hôm nay bạn không có ca làm việc (hoặc các ca hôm nay đã kết thúc)."
+                                    + " Chỉ Quản lý mới được đăng nhập khi không có ca!",
+                            "Chặn đăng nhập ngoài ca",
+                            JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+
+                if ("Đang mở".equals(caHomNay.getTrangThai())) {
+                    logBus.ghiLog(
+                            tk.getTenDangNhap(),
+                            caHomNay.getMaPhanCong(),
+                            "Đăng nhập vào ca",
+                            "Đăng nhập vào ca đang mở tại " + tenQuayHienThi(caHomNay.getMaQuay()));
+                    new MainFrame(tk).setVisible(true);
+                    dispose();
+                    return;
+                }
+
+                // Ca hôm nay ở trạng thái Chưa mở -> kiểm tra xung đột quầy trước khi kiểm đếm
+                PhanCongCa xungDot = pcBus.kiemTraXungDotQuay(caHomNay.getMaQuay(), maNV);
+                if (xungDot != null) {
+                    String nvGiuKet = xungDot.getNhanVien().getMaNhanVien();
+                    String tenNVGiuKet = xungDot.getNhanVien().getHoTen();
+                    String moTaNV =
+                            (tenNVGiuKet == null || tenNVGiuKet.isBlank())
+                                    ? nvGiuKet
+                                    : (nvGiuKet + " - " + tenNVGiuKet);
+                    lblStatus.setForeground(MAU_LOI);
+                    lblStatus.setText(
+                            "Xung đột quầy "
+                                    + caHomNay.getMaQuay()
+                                    + ": nhân viên "
+                                    + nvGiuKet
+                                    + " chưa kết ca!");
+                    JOptionPane.showMessageDialog(
+                            this,
+                            "Không thể nhận quầy "
+                                    + caHomNay.getMaQuay()
+                                    + "!\n"
+                                    + "Quầy "
+                                    + caHomNay.getMaQuay()
+                                    + " đang có ca mở của nhân viên "
+                                    + moTaNV
+                                    + " (mã phân công: "
+                                    + xungDot.getMaPhanCong()
+                                    + ") chưa kết ca.\n"
+                                    + "Vui lòng yêu cầu nhân viên giữ két kết ca hoặc liên hệ Quản"
+                                    + " lý xử lý.",
+                            "Xung đột quầy thu ngân",
+                            JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+
+                // Bật hộp thoại kiểm đếm 9 mệnh giá tiền đầu ca
+                int[] soToDauCa =
+                        hienHopThoaiKiemDemMenhGia(
+                                this,
+                                "Bắt đầu ca – Kiểm đếm số tờ 9 mệnh giá tiền đầu ca",
+                                taoThongTinCa(caHomNay, tk),
+                                null,
+                                null);
+                if (soToDauCa == null) {
+                    lblStatus.setForeground(MAU_CHU_PHU);
+                    lblStatus.setText("Đã hủy mở ca. Bấm Đăng nhập để thực hiện lại.");
+                    return;
+                }
+
+                pcBus.moCaVoiMenhGia(caHomNay.getMaPhanCong(), soToDauCa, tk);
+                new MainFrame(tk).setVisible(true);
+                dispose();
             }
         } catch (SQLException e) {
             e.printStackTrace();
             lblStatus.setForeground(MAU_LOI);
-            lblStatus.setText("Không thể kết nối hoặc truy vấn SQL.");
+            lblStatus.setText(e.getMessage());
             JOptionPane.showMessageDialog(
                     this,
-                    "Lỗi kết nối hoặc truy vấn SQL:\n" + e.getMessage(),
-                    "Lỗi database",
+                    "Không thể hoàn tất đăng nhập:\n" + e.getMessage(),
+                    "Thông báo lỗi",
                     JOptionPane.ERROR_MESSAGE);
         } finally {
             btnLogin.setEnabled(true);
         }
+    }
+
+    private boolean hienHopThoaiDoiMatKhauLanDau(
+            TaiKhoan tk, String matKhauCu, TaiKhoan_BUS tkBus) {
+        JDialog dlg =
+                new JDialog(
+                        this,
+                        "Đổi mật khẩu lần đầu bắt buộc",
+                        Dialog.ModalityType.APPLICATION_MODAL);
+        dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+
+        JPanel root = new JPanel(new BorderLayout(0, 14));
+        root.setBackground(GiaoDien.SURFACE);
+        root.setBorder(new EmptyBorder(20, 24, 20, 24));
+
+        JPanel dau = new JPanel(new BorderLayout(0, 6));
+        dau.setOpaque(false);
+        JLabel lblTieuDe =
+                GiaoDien.nhan("Thiết lập mật khẩu mới cho tài khoản", 18, true, MAU_CHINH);
+        JTextArea lblGhiChu =
+                GiaoDien.ghiChu(
+                        "Tài khoản "
+                                + tk.getTenDangNhap()
+                                + " ("
+                                + tk.getNhanVien().getHoTen()
+                                + ") đăng nhập lần đầu hoặc vừa được cấp lại mật khẩu. "
+                                + "Vui lòng đặt mật khẩu mới tối thiểu 6 ký tự và khác mật khẩu"
+                                + " tạm.");
+        lblGhiChu.setPreferredSize(new Dimension(420, 44));
+        dau.add(lblTieuDe, BorderLayout.NORTH);
+        dau.add(lblGhiChu, BorderLayout.CENTER);
+        root.add(dau, BorderLayout.NORTH);
+
+        JPasswordField txtMoi = new JPasswordField(20);
+        JPasswordField txtXacNhan = new JPasswordField(20);
+        char echoMacDinh = txtMoi.getEchoChar();
+        JCheckBox chkHien = new JCheckBox("Hiện mật khẩu mới");
+        chkHien.addActionListener(
+                ev -> {
+                    char c = chkHien.isSelected() ? (char) 0 : echoMacDinh;
+                    txtMoi.setEchoChar(c);
+                    txtXacNhan.setEchoChar(c);
+                });
+
+        JPanel form =
+                GiaoDien.doc(
+                        GiaoDien.form(
+                                1,
+                                "Mật khẩu mới (từ 6 đến 128 ký tự)",
+                                txtMoi,
+                                "Xác nhận mật khẩu mới",
+                                txtXacNhan),
+                        chkHien);
+        GiaoDien.trangTri(form);
+        root.add(form, BorderLayout.CENTER);
+
+        boolean[] ketQua = {false};
+        JButton btnXacNhan = GiaoDien.nutChinh("Xác nhận đổi mật khẩu");
+        JButton btnHuy = GiaoDien.nut("Hủy");
+
+        ActionListener xuLyLuu =
+                ev -> {
+                    String moi = new String(txtMoi.getPassword());
+                    String xn = new String(txtXacNhan.getPassword());
+                    if (moi.length() < 6 || moi.length() > 128) {
+                        JOptionPane.showMessageDialog(
+                                dlg,
+                                "Mật khẩu mới phải từ 6 đến 128 ký tự!",
+                                "Chưa hợp lệ",
+                                JOptionPane.WARNING_MESSAGE);
+                        txtMoi.requestFocusInWindow();
+                        return;
+                    }
+                    if (moi.equals(matKhauCu)) {
+                        JOptionPane.showMessageDialog(
+                                dlg,
+                                "Mật khẩu mới phải khác mật khẩu hiện tại!",
+                                "Chưa hợp lệ",
+                                JOptionPane.WARNING_MESSAGE);
+                        txtMoi.requestFocusInWindow();
+                        return;
+                    }
+                    if (!moi.equals(xn)) {
+                        JOptionPane.showMessageDialog(
+                                dlg,
+                                "Xác nhận mật khẩu mới không khớp!",
+                                "Chưa hợp lệ",
+                                JOptionPane.WARNING_MESSAGE);
+                        txtXacNhan.requestFocusInWindow();
+                        return;
+                    }
+                    try {
+                        tkBus.doiMatKhauLanDauHoacTuDoi(tk.getTenDangNhap(), matKhauCu, moi);
+                        tk.setMatKhau(moi);
+                        tk.setLanDauDangNhap(false);
+                        txtPassword.setText(moi);
+                        ketQua[0] = true;
+                        JOptionPane.showMessageDialog(
+                                dlg,
+                                "Đổi mật khẩu thành công!",
+                                "Thông báo",
+                                JOptionPane.INFORMATION_MESSAGE);
+                        dlg.dispose();
+                    } catch (SQLException ex) {
+                        JOptionPane.showMessageDialog(
+                                dlg,
+                                "Không thể đổi mật khẩu:\n" + ex.getMessage(),
+                                "Lỗi SQL",
+                                JOptionPane.ERROR_MESSAGE);
+                    }
+                };
+
+        btnXacNhan.addActionListener(xuLyLuu);
+        txtXacNhan.addActionListener(xuLyLuu);
+        txtMoi.addActionListener(ev -> txtXacNhan.requestFocusInWindow());
+        btnHuy.addActionListener(ev -> dlg.dispose());
+
+        JPanel chan = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        chan.setOpaque(false);
+        chan.add(btnHuy);
+        chan.add(btnXacNhan);
+        root.add(chan, BorderLayout.SOUTH);
+
+        dlg.setContentPane(root);
+        dlg.getRootPane().setDefaultButton(btnXacNhan);
+        dlg.getRootPane()
+                .registerKeyboardAction(
+                        ev -> dlg.dispose(),
+                        KeyStroke.getKeyStroke("ESCAPE"),
+                        JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dlg.pack();
+        dlg.setSize(new Dimension(Math.max(480, dlg.getWidth()), Math.max(330, dlg.getHeight())));
+        dlg.setResizable(false);
+        dlg.setLocationRelativeTo(this);
+        dlg.setVisible(true);
+        return ketQua[0];
+    }
+
+    /**
+     * Hộp thoại dùng chung kiểm đếm số tờ 9 mệnh giá VNĐ (Mở ca đầu ngày & Đối soát đóng ca).
+     *
+     * @param parent thành phần cha để căn giữa hộp thoại
+     * @param tieuDe tiêu đề hộp thoại
+     * @param thongTinPhu thông tin ca làm việc, khung giờ, mã quầy
+     * @param tienLyThuyetDoiSoat {@code null} khi mở ca; truyền số tiền lý thuyết khi đóng ca đối
+     *     soát
+     * @param outGiaiTrinh nhận nội dung giải trình khi đóng ca có chênh lệch
+     * @return mảng {@code int[9]} số tờ ứng với {@link PhanCongCa#MENH_GIA}, hoặc {@code null} nếu
+     *     bấm Hủy
+     */
+    public static int[] hienHopThoaiKiemDemMenhGia(
+            Component parent,
+            String tieuDe,
+            String thongTinPhu,
+            Double tienLyThuyetDoiSoat,
+            StringBuilder outGiaiTrinh) {
+        GiaoDien.apDung();
+        Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        if (owner == null && parent instanceof Window) {
+            owner = (Window) parent;
+        }
+        JDialog dlg =
+                new JDialog(
+                        owner,
+                        tieuDe == null ? "Kiểm đếm mệnh giá tiền mặt" : tieuDe,
+                        Dialog.ModalityType.APPLICATION_MODAL);
+        dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBackground(GiaoDien.BACKGROUND);
+        root.setBorder(new EmptyBorder(16, 18, 16, 18));
+
+        // Phần đầu: Tiêu đề + Thông tin ca/khung giờ/mã quầy
+        JPanel pnlDau = new JPanel(new BorderLayout(0, 8));
+        pnlDau.setBackground(GiaoDien.SURFACE);
+        pnlDau.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(GiaoDien.BORDER),
+                        new EmptyBorder(12, 14, 12, 14)));
+        JLabel lblHeader =
+                GiaoDien.nhan(
+                        tieuDe == null ? "Kiểm đếm 9 mệnh giá tiền mặt" : tieuDe,
+                        17,
+                        true,
+                        GiaoDien.PRIMARY_DARK);
+        pnlDau.add(lblHeader, BorderLayout.NORTH);
+        if (thongTinPhu != null && !thongTinPhu.trim().isEmpty()) {
+            JTextArea txtInfo = new JTextArea(thongTinPhu.trim());
+            txtInfo.setEditable(false);
+            txtInfo.setFocusable(false);
+            txtInfo.setOpaque(true);
+            txtInfo.setBackground(GiaoDien.PRIMARY_SOFT);
+            txtInfo.setForeground(GiaoDien.TEXT);
+            txtInfo.setFont(GiaoDien.phong(Font.BOLD, 13));
+            txtInfo.setLineWrap(true);
+            txtInfo.setWrapStyleWord(true);
+            txtInfo.setBorder(new EmptyBorder(8, 10, 8, 10));
+            pnlDau.add(txtInfo, BorderLayout.CENTER);
+        }
+        root.add(pnlDau, BorderLayout.NORTH);
+
+        // Bảng 9 dòng mệnh giá chuẩn VNĐ
+        int soMenhGia = PhanCongCa.MENH_GIA.length;
+        JSpinner[] spinners = new JSpinner[soMenhGia];
+        JLabel[] lblThanhTien = new JLabel[soMenhGia];
+
+        JPanel pnlBang = new JPanel(new GridLayout(soMenhGia + 1, 1, 0, 0));
+        pnlBang.setBackground(GiaoDien.SURFACE);
+        pnlBang.setBorder(BorderFactory.createLineBorder(GiaoDien.BORDER));
+
+        // Dòng tiêu đề cột
+        JPanel dongTieuDe = taoDongMenhGia(GiaoDien.PRIMARY_SOFT, true);
+        dongTieuDe.add(
+                taoNhanCot("STT", SwingConstants.CENTER, true, GiaoDien.PRIMARY),
+                taoRanhGioiCot(0, 0.10));
+        dongTieuDe.add(
+                taoNhanCot("Mệnh giá (VNĐ)", SwingConstants.RIGHT, true, GiaoDien.PRIMARY),
+                taoRanhGioiCot(1, 0.28));
+        dongTieuDe.add(
+                taoNhanCot("Số tờ kiểm đếm", SwingConstants.CENTER, true, GiaoDien.PRIMARY),
+                taoRanhGioiCot(2, 0.28));
+        dongTieuDe.add(
+                taoNhanCot("Thành tiền", SwingConstants.RIGHT, true, GiaoDien.PRIMARY),
+                taoRanhGioiCot(3, 0.34));
+        pnlBang.add(dongTieuDe);
+
+        for (int i = 0; i < soMenhGia; i++) {
+            Color nenDong = (i % 2 == 0) ? GiaoDien.SURFACE : GiaoDien.ROW_ALT;
+            JPanel dong = taoDongMenhGia(nenDong, false);
+
+            JLabel lblStt =
+                    taoNhanCot(String.valueOf(i + 1), SwingConstants.CENTER, false, GiaoDien.MUTED);
+            JLabel lblMenhGia =
+                    taoNhanCot(
+                            dinhDangTienViet(PhanCongCa.MENH_GIA[i]) + " đ",
+                            SwingConstants.RIGHT,
+                            true,
+                            GiaoDien.TEXT);
+
+            JSpinner sp = new JSpinner(new SpinnerNumberModel(0, 0, 100000, 1));
+            sp.setFont(GiaoDien.phong(Font.BOLD, 14));
+            sp.setPreferredSize(new Dimension(115, 32));
+            JSpinner.NumberEditor editor = new JSpinner.NumberEditor(sp, "#0");
+            sp.setEditor(editor);
+            JFormattedTextField txtSp = editor.getTextField();
+            txtSp.setHorizontalAlignment(SwingConstants.RIGHT);
+            txtSp.setFont(GiaoDien.phong(Font.BOLD, 14));
+            txtSp.addFocusListener(
+                    new FocusAdapter() {
+                        @Override
+                        public void focusGained(FocusEvent e) {
+                            SwingUtilities.invokeLater(() -> txtSp.selectAll());
+                        }
+                    });
+            spinners[i] = sp;
+
+            JPanel bocSpinner = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 2));
+            bocSpinner.setOpaque(false);
+            bocSpinner.add(sp);
+
+            JLabel lblTienDong =
+                    taoNhanCot("0 đ", SwingConstants.RIGHT, true, GiaoDien.PRIMARY_DARK);
+            lblThanhTien[i] = lblTienDong;
+
+            dong.add(lblStt, taoRanhGioiCot(0, 0.10));
+            dong.add(lblMenhGia, taoRanhGioiCot(1, 0.28));
+            dong.add(bocSpinner, taoRanhGioiCot(2, 0.28));
+            dong.add(lblTienDong, taoRanhGioiCot(3, 0.34));
+            pnlBang.add(dong);
+        }
+        root.add(pnlBang, BorderLayout.CENTER);
+
+        // Khối tổng kết & đối soát
+        boolean cheDoDoiSoat = (tienLyThuyetDoiSoat != null);
+        JPanel pnlChan = new JPanel(new BorderLayout(0, 10));
+        pnlChan.setOpaque(false);
+
+        JPanel pnlTongKet = new JPanel(new GridLayout(0, 2, 10, 6));
+        pnlTongKet.setBackground(GiaoDien.SURFACE);
+        pnlTongKet.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(GiaoDien.BORDER),
+                        new EmptyBorder(10, 14, 10, 14)));
+
+        JLabel lblTenTong =
+                GiaoDien.nhan(
+                        cheDoDoiSoat ? "Tổng tiền mặt thực đếm:" : "Tổng tiền đầu ca:",
+                        15,
+                        true,
+                        GiaoDien.TEXT);
+        JLabel lblGiaTriTong = GiaoDien.nhan("0 đ", 19, true, GiaoDien.PRIMARY);
+        lblGiaTriTong.setHorizontalAlignment(SwingConstants.RIGHT);
+        pnlTongKet.add(lblTenTong);
+        pnlTongKet.add(lblGiaTriTong);
+
+        JLabel lblGiaTriLyThuyet = new JLabel();
+        JLabel lblGiaTriChenhLech = new JLabel();
+        JPanel pnlGiaiTrinh = new JPanel(new BorderLayout(8, 4));
+        pnlGiaiTrinh.setBackground(GiaoDien.SURFACE);
+        pnlGiaiTrinh.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(GiaoDien.ERROR),
+                        new EmptyBorder(8, 12, 8, 12)));
+        JLabel lblNhanGiaiTrinh =
+                GiaoDien.nhan(
+                        "Giải trình chênh lệch (bắt buộc nhập khi lệch quỹ):",
+                        13,
+                        true,
+                        GiaoDien.ERROR);
+        JTextField txtGiaiTrinh = new JTextField();
+        GiaoDien.trangTri(txtGiaiTrinh);
+        if (outGiaiTrinh != null && outGiaiTrinh.length() > 0) {
+            txtGiaiTrinh.setText(outGiaiTrinh.toString());
+        }
+        pnlGiaiTrinh.add(lblNhanGiaiTrinh, BorderLayout.NORTH);
+        pnlGiaiTrinh.add(txtGiaiTrinh, BorderLayout.CENTER);
+        pnlGiaiTrinh.setVisible(false);
+
+        if (cheDoDoiSoat) {
+            JLabel lblTenLT =
+                    GiaoDien.nhan("Tiền mặt lý thuyết:", 14, true, GiaoDien.MUTED);
+            lblGiaTriLyThuyet =
+                    GiaoDien.nhan(
+                            dinhDangTienViet(tienLyThuyetDoiSoat.doubleValue()) + " đ",
+                            15,
+                            true,
+                            GiaoDien.TEXT);
+            lblGiaTriLyThuyet.setHorizontalAlignment(SwingConstants.RIGHT);
+
+            JLabel lblTenCL = GiaoDien.nhan("Chênh lệch:", 14, true, GiaoDien.TEXT);
+            lblGiaTriChenhLech = GiaoDien.nhan("0 đ", 15, true, GiaoDien.SUCCESS);
+            lblGiaTriChenhLech.setHorizontalAlignment(SwingConstants.RIGHT);
+
+            pnlTongKet.add(lblTenLT);
+            pnlTongKet.add(lblGiaTriLyThuyet);
+            pnlTongKet.add(lblTenCL);
+            pnlTongKet.add(lblGiaTriChenhLech);
+        }
+
+        JLabel refChenhLech = lblGiaTriChenhLech;
+        Runnable capNhatTongTucThoi =
+                () -> {
+                    double tong = 0;
+                    for (int i = 0; i < soMenhGia; i++) {
+                        int sl = docSoToTuSpinner(spinners[i], false);
+                        double thanhTien = (double) PhanCongCa.MENH_GIA[i] * sl;
+                        lblThanhTien[i].setText(dinhDangTienViet(thanhTien) + " đ");
+                        lblThanhTien[i].setForeground(
+                                sl > 0 ? GiaoDien.PRIMARY_DARK : GiaoDien.MUTED);
+                        tong += thanhTien;
+                    }
+                    tong = InHoaDon.tron(tong);
+                    lblGiaTriTong.setText(dinhDangTienViet(tong) + " đ");
+                    if (cheDoDoiSoat) {
+                        double lt = tienLyThuyetDoiSoat.doubleValue();
+                        double lech = PhanCongCa.tinhChenhLechTienMat(tong, lt);
+                        int cmp = InHoaDon.soSanhTien(tong, lt);
+                        if (cmp == 0) {
+                            refChenhLech.setText("0 đ (Khớp quỹ)");
+                            refChenhLech.setForeground(GiaoDien.SUCCESS);
+                            if (pnlGiaiTrinh.isVisible()) {
+                                pnlGiaiTrinh.setVisible(false);
+                                root.revalidate();
+                                root.repaint();
+                            }
+                        } else {
+                            String dau = lech > 0 ? "+" : "";
+                            String trangThaiLech = lech > 0 ? " (Thừa tiền)" : " (Thiếu tiền)";
+                            refChenhLech.setText(
+                                    dau + dinhDangTienViet(lech) + " đ" + trangThaiLech);
+                            refChenhLech.setForeground(GiaoDien.ERROR);
+                            if (!pnlGiaiTrinh.isVisible()) {
+                                pnlGiaiTrinh.setVisible(true);
+                                root.revalidate();
+                                root.repaint();
+                            }
+                        }
+                    }
+                };
+
+        for (int i = 0; i < soMenhGia; i++) {
+            JSpinner sp = spinners[i];
+            sp.addChangeListener(ev -> capNhatTongTucThoi.run());
+            JFormattedTextField tf = ((JSpinner.DefaultEditor) sp.getEditor()).getTextField();
+            tf.getDocument()
+                    .addDocumentListener(
+                            new DocumentListener() {
+                                @Override
+                                public void insertUpdate(DocumentEvent e) {
+                                    capNhatTongTucThoi.run();
+                                }
+
+                                @Override
+                                public void removeUpdate(DocumentEvent e) {
+                                    capNhatTongTucThoi.run();
+                                }
+
+                                @Override
+                                public void changedUpdate(DocumentEvent e) {
+                                    capNhatTongTucThoi.run();
+                                }
+                            });
+        }
+        capNhatTongTucThoi.run();
+
+        JButton btnDatLai = GiaoDien.nut("Đặt về 0");
+        btnDatLai.addActionListener(
+                ev -> {
+                    for (JSpinner sp : spinners) {
+                        sp.setValue(Integer.valueOf(0));
+                    }
+                    capNhatTongTucThoi.run();
+                });
+
+        String nhanXacNhan =
+                cheDoDoiSoat ? "Xác nhận Đóng ca" : "Xác nhận Mở ca & Vào làm việc";
+        JButton btnXacNhan = GiaoDien.nutChinh(nhanXacNhan);
+        JButton btnHuy = GiaoDien.nut("Hủy");
+
+        int[][] ketQua = {null};
+        btnXacNhan.addActionListener(
+                ev -> {
+                    int[] soTo = new int[soMenhGia];
+                    for (int i = 0; i < soMenhGia; i++) {
+                        int sl = docSoToTuSpinner(spinners[i], true);
+                        if (sl < 0) {
+                            JOptionPane.showMessageDialog(
+                                    dlg,
+                                    "Số tờ mệnh giá "
+                                            + dinhDangTienViet(PhanCongCa.MENH_GIA[i])
+                                            + " đ không hợp lệ (phải là số nguyên >= 0)!",
+                                    "Dữ liệu không hợp lệ",
+                                    JOptionPane.WARNING_MESSAGE);
+                            ((JSpinner.DefaultEditor) spinners[i].getEditor())
+                                    .getTextField()
+                                    .requestFocusInWindow();
+                            return;
+                        }
+                        soTo[i] = sl;
+                    }
+                    String chuoi = PhanCongCa.taoChuoiMenhGia(soTo);
+                    double tong = PhanCongCa.tinhTongTuChuoiMenhGia(chuoi);
+                    if (cheDoDoiSoat) {
+                        double lt = tienLyThuyetDoiSoat.doubleValue();
+                        if (InHoaDon.soSanhTien(tong, lt) != 0) {
+                            String lyDo = txtGiaiTrinh.getText().trim();
+                            if (lyDo.isEmpty()) {
+                                pnlGiaiTrinh.setVisible(true);
+                                root.revalidate();
+                                JOptionPane.showMessageDialog(
+                                        dlg,
+                                        "Tiền thực đếm đang chênh lệch so với lý thuyết.\n"
+                                                + "Vui lòng nhập lý do giải trình trước khi xác"
+                                                + " nhận!",
+                                        "Bắt buộc giải trình",
+                                        JOptionPane.WARNING_MESSAGE);
+                                txtGiaiTrinh.requestFocusInWindow();
+                                return;
+                            }
+                            if (outGiaiTrinh != null) {
+                                outGiaiTrinh.setLength(0);
+                                outGiaiTrinh.append(lyDo);
+                            }
+                        } else if (outGiaiTrinh != null) {
+                            outGiaiTrinh.setLength(0);
+                            outGiaiTrinh.append(txtGiaiTrinh.getText().trim());
+                        }
+                    }
+                    ketQua[0] = soTo;
+                    dlg.dispose();
+                });
+
+        btnHuy.addActionListener(ev -> dlg.dispose());
+
+        JPanel pnlNut = new JPanel(new BorderLayout());
+        pnlNut.setOpaque(false);
+        JPanel traiNut = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        traiNut.setOpaque(false);
+        traiNut.add(btnDatLai);
+        JPanel phaiNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        phaiNut.setOpaque(false);
+        phaiNut.add(btnHuy);
+        phaiNut.add(btnXacNhan);
+        pnlNut.add(traiNut, BorderLayout.WEST);
+        pnlNut.add(phaiNut, BorderLayout.EAST);
+
+        JPanel khoiDuoi = new JPanel(new BorderLayout(0, 8));
+        khoiDuoi.setOpaque(false);
+        khoiDuoi.add(pnlTongKet, BorderLayout.NORTH);
+        khoiDuoi.add(pnlGiaiTrinh, BorderLayout.CENTER);
+        pnlChan.add(khoiDuoi, BorderLayout.NORTH);
+        pnlChan.add(pnlNut, BorderLayout.SOUTH);
+
+        root.add(pnlChan, BorderLayout.SOUTH);
+
+        dlg.setContentPane(root);
+        dlg.getRootPane().setDefaultButton(btnXacNhan);
+        dlg.getRootPane()
+                .registerKeyboardAction(
+                        ev -> dlg.dispose(),
+                        KeyStroke.getKeyStroke("ESCAPE"),
+                        JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dlg.pack();
+        int caoToiThieu = cheDoDoiSoat ? 720 : 620;
+        dlg.setSize(new Dimension(Math.max(620, dlg.getWidth()), Math.max(caoToiThieu, dlg.getHeight())));
+        dlg.setMinimumSize(new Dimension(580, caoToiThieu));
+        dlg.setLocationRelativeTo(parent);
+        dlg.setVisible(true);
+        return ketQua[0];
+    }
+
+    private static int docSoToTuSpinner(JSpinner sp, boolean baoLoiAmHoacSaiChu) {
+        JFormattedTextField tf = ((JSpinner.DefaultEditor) sp.getEditor()).getTextField();
+        String raw = tf.getText() == null ? "" : tf.getText().trim().replace(",", "");
+        if (raw.isEmpty()) {
+            return 0;
+        }
+        try {
+            int v = Integer.parseInt(raw);
+            if (v < 0) {
+                return baoLoiAmHoacSaiChu ? -1 : 0;
+            }
+            return v;
+        } catch (NumberFormatException ex) {
+            return baoLoiAmHoacSaiChu ? -1 : 0;
+        }
+    }
+
+    private static JPanel taoDongMenhGia(Color nen, boolean laTieuDe) {
+        JPanel p = new JPanel(new GridBagLayout());
+        p.setBackground(nen);
+        p.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, GiaoDien.BORDER),
+                        new EmptyBorder(laTieuDe ? 8 : 3, 12, laTieuDe ? 8 : 3, 12)));
+        return p;
+    }
+
+    private static GridBagConstraints taoRanhGioiCot(int gridx, double weightx) {
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = gridx;
+        c.gridy = 0;
+        c.weightx = weightx;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.insets = new Insets(0, 4, 0, 4);
+        return c;
+    }
+
+    private static JLabel taoNhanCot(String text, int canLe, boolean dam, Color mau) {
+        JLabel l = new JLabel(text, canLe);
+        l.setFont(GiaoDien.phong(dam ? Font.BOLD : Font.PLAIN, 14));
+        l.setForeground(mau);
+        return l;
+    }
+
+    private static String dinhDangTienViet(double soTien) {
+        DecimalFormatSymbols sym = DecimalFormatSymbols.getInstance(Locale.US);
+        sym.setGroupingSeparator('.');
+        sym.setDecimalSeparator(',');
+        return new DecimalFormat("#,##0.##", sym).format(InHoaDon.tron(soTien));
+    }
+
+    private static String tenQuayHienThi(String maQuay) {
+        return (maQuay == null || maQuay.isBlank()) ? "Không giữ két" : maQuay.trim();
+    }
+
+    private static String taoThongTinCa(PhanCongCa pc, TaiKhoan tk) {
+        CaLamViec ca = pc.getCaLamViec();
+        String tenCa = ca == null ? "" : ca.getMaCa();
+        if (ca != null && ca.getTenCa() != null && !ca.getTenCa().isBlank()) {
+            tenCa = ca.getMaCa() + " - " + ca.getTenCa();
+        }
+        String khungGio =
+                (ca != null && ca.getGioBatDau() != null && ca.getGioKetThuc() != null)
+                        ? (ca.getGioBatDau() + " – " + ca.getGioKetThuc())
+                        : "Theo danh mục ca";
+        return "Nhân viên: "
+                + tk.getNhanVien().getMaNhanVien()
+                + " - "
+                + tk.getNhanVien().getHoTen()
+                + "   |   Ngày ca: "
+                + GiaoDien.ngayVN(pc.getNgay())
+                + "\nCa làm việc: "
+                + tenCa
+                + " ("
+                + khungGio
+                + ")   |   Mã quầy: "
+                + tenQuayHienThi(pc.getMaQuay());
     }
 
     private Border taoVienNhap(Color mauVien) {

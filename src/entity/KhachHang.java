@@ -1,5 +1,7 @@
 package entity;
 
+import java.util.Objects;
+
 public class KhachHang {
     private String maKhachHang;
     private String hoTen;
@@ -78,7 +80,25 @@ public class KhachHang {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof KhachHang)) return false;
+        KhachHang that = (KhachHang) o;
+        return Objects.equals(maKhachHang, that.maKhachHang);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(maKhachHang);
+    }
+
+    @Override
     public String toString() {
-        return hoTen + " · " + soDienThoai;
+        if (hoTen == null || hoTen.trim().isEmpty()) {
+            return maKhachHang == null ? "" : maKhachHang;
+        }
+        return soDienThoai == null || soDienThoai.trim().isEmpty()
+                ? hoTen
+                : hoTen + " · " + soDienThoai;
     }
 }
