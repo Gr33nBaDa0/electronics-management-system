@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="HoaDonBillNhiet58" pageWidth="140" pageHeight="620" columnWidth="132"
+              leftMargin="3" rightMargin="5" topMargin="6" bottomMargin="14"
+              isIgnorePagination="true">
+    <field name="cuaHang" class="java.lang.String"/>
+    <field name="diaChiSDT" class="java.lang.String"/>
+    <field name="maHoaDon" class="java.lang.String"/>
+    <field name="ngayLap" class="java.lang.String"/>
+    <field name="khachHang" class="java.lang.String"/>
+    <field name="nhanVien" class="java.lang.String"/>
+    <field name="thanhToan" class="java.lang.String"/>
+    <field name="khuyenMai" class="java.lang.String"/>
+    <field name="tenSanPham" class="java.lang.String"/>
+    <field name="dongSLDonGia" class="java.lang.String"/>
+    <field name="thanhTien" class="java.lang.String"/>
+    <field name="tongTienHang" class="java.lang.String"/>
+    <field name="giamKhuyenMai" class="java.lang.String"/>
+    <field name="diemSuDung" class="java.lang.String"/>
+    <field name="vat" class="java.lang.String"/>
+    <field name="nhanVAT" class="java.lang.String"/>
+    <field name="dieuChinhLamTron" class="java.lang.String"/>
+    <field name="tongThanhToan" class="java.lang.String"/>
+    <field name="dongTienKhach" class="java.lang.String"/>
+    <field name="anhMaVachHD" class="java.awt.Image"/>
+
+    <title>
+        <band height="118" splitType="Stretch">
+            <textField>
+                <reportElement x="0" y="0" width="132" height="14" forecolor="#000000"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="8" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{cuaHang}]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="StretchHeight">
+                <reportElement x="0" y="14" width="132" height="16" forecolor="#000000"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="6"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{diaChiSDT}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement positionType="Float" x="0" y="31" width="132" height="13" forecolor="#000000"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="9" isBold="true"/>
+                </textElement>
+                <text><![CDATA[PHIẾU THANH TOÁN]]></text>
+            </staticText>
+            <line>
+                <reportElement positionType="Float" x="0" y="45" width="132" height="1" forecolor="#000000"/>
+                <graphicElement><pen lineWidth="0.6" lineStyle="Dashed"/></graphicElement>
+            </line>
+            <textField textAdjust="StretchHeight">
+                <reportElement positionType="Float" x="0" y="47" width="132" height="11" forecolor="#000000"/>
+                <textElement verticalAlignment="Middle"><font fontName="Arial" size="7" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["Số phiếu: " + $F{maHoaDon}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement positionType="Float" x="0" y="58" width="132" height="11" forecolor="#000000"/>
+                <textElement verticalAlignment="Middle"><font fontName="Arial" size="7"/></textElement>
+                <textFieldExpression><![CDATA["Ngày: " + $F{ngayLap}]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="StretchHeight">
+                <reportElement positionType="Float" x="0" y="69" width="132" height="11" forecolor="#000000"/>
+                <textElement verticalAlignment="Middle"><font fontName="Arial" size="7"/></textElement>
+                <textFieldExpression><![CDATA["Thu ngân: " + $F{nhanVien}]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="StretchHeight">
+                <reportElement positionType="Float" x="0" y="80" width="132" height="11" forecolor="#000000"/>
+                <textElement verticalAlignment="Middle"><font fontName="Arial" size="7"/></textElement>
+                <textFieldExpression><![CDATA["Khách hàng: " + $F{khachHang}]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="StretchHeight">
+                <reportElement positionType="Float" x="0" y="91" width="132" height="11" forecolor="#000000"/>
+                <textElement verticalAlignment="Middle"><font fontName="Arial" size="7"/></textElement>
+                <textFieldExpression><![CDATA["Thanh toán: " + $F{thanhToan} + " · KM: " + $F{khuyenMai}]]></textFieldExpression>
+            </textField>
+            <line>
+                <reportElement positionType="Float" x="0" y="105" width="132" height="1" forecolor="#000000"/>
+                <graphicElement><pen lineWidth="0.6" lineStyle="Dashed"/></graphicElement>
+            </line>
+        </band>
+    </title>
+
+    <detail>
+        <band height="25" splitType="Prevent">
+            <textField textAdjust="StretchHeight">
+                <reportElement x="0" y="1" width="132" height="12" forecolor="#000000"/>
+                <textElement verticalAlignment="Top"><font fontName="Arial" size="7" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[$F{tenSanPham}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement positionType="Float" x="0" y="13" width="74" height="11" forecolor="#000000"/>
+                <textElement verticalAlignment="Middle"><font fontName="Arial" size="7"/></textElement>
+                <textFieldExpression><![CDATA[$F{dongSLDonGia}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement positionType="Float" x="74" y="13" width="58" height="11" forecolor="#000000"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="Arial" size="7" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[$F{thanhTien}]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+
+    <summary>
+        <band height="185" splitType="Prevent">
+            <line>
+                <reportElement x="0" y="2" width="132" height="1" forecolor="#000000"/>
+                <graphicElement><pen lineWidth="0.6" lineStyle="Dashed"/></graphicElement>
+            </line>
+            <textField>
+                <reportElement x="0" y="5" width="132" height="11" forecolor="#000000"/>
+                <textElement textAlignment="Right"><font fontName="Arial" size="7"/></textElement>
+                <textFieldExpression><![CDATA["Tiền hàng: " + $F{tongTienHang}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="16" width="132" height="11" forecolor="#000000"/>
+                <textElement textAlignment="Right"><font fontName="Arial" size="7"/></textElement>
+                <textFieldExpression><![CDATA["Khuyến mãi: " + $F{giamKhuyenMai}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="27" width="132" height="11" forecolor="#000000"/>
+                <textElement textAlignment="Right"><font fontName="Arial" size="7"/></textElement>
+                <textFieldExpression><![CDATA["Điểm: " + $F{diemSuDung}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="38" width="132" height="11" forecolor="#000000"/>
+                <textElement textAlignment="Right"><font fontName="Arial" size="7"/></textElement>
+                <textFieldExpression><![CDATA[($F{nhanVAT} != null && !$F{nhanVAT}.isEmpty() ? $F{nhanVAT} : "VAT:") + " " + $F{vat}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="50" width="132" height="11"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="Arial" size="7"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Làm tròn: " + $F{dieuChinhLamTron}]]></textFieldExpression>
+            </textField>
+            <line>
+                <reportElement x="0" y="62" width="132" height="1" forecolor="#000000"/>
+            </line>
+            <textField>
+                <reportElement x="0" y="64" width="132" height="16" forecolor="#000000"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="Arial" size="9" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["TỔNG: " + $F{tongThanhToan}]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="StretchHeight">
+                <reportElement x="0" y="81" width="132" height="12" forecolor="#000000"/>
+                <textElement verticalAlignment="Middle"><font fontName="Arial" size="7"/></textElement>
+                <textFieldExpression><![CDATA[$F{dongTienKhach}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement positionType="Float" x="0" y="97" width="132" height="22" forecolor="#000000"/>
+                <textElement textAlignment="Center"><font fontName="Arial" size="7" isItalic="true"/></textElement>
+                <text><![CDATA[Đổi trả trong 14 ngày kèm phiếu
+Cảm ơn Quý khách & Hẹn gặp lại!]]></text>
+            </staticText>
+            <image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" onErrorType="Blank">
+                <reportElement positionType="Float" x="2" y="122" width="128" height="36">
+                    <printWhenExpression><![CDATA[$F{anhMaVachHD} != null]]></printWhenExpression>
+                </reportElement>
+                <imageExpression><![CDATA[$F{anhMaVachHD}]]></imageExpression>
+            </image>
+            <textField>
+                <reportElement positionType="Float" x="0" y="160" width="132" height="11" forecolor="#000000"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="7" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{maHoaDon}]]></textFieldExpression>
+            </textField>
+        </band>
+    </summary>
+</jasperReport>
