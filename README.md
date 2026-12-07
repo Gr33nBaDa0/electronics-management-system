@@ -1,5 +1,7 @@
 # GreenSmart
 
+<img src="resource/logo_greensmart.png" alt="Logo GreenSmart" width="128">
+
 ![Java](https://img.shields.io/badge/Java-JDK%2017%2B-orange?style=for-the-badge&logo=openjdk&logoColor=white)
 ![Swing](https://img.shields.io/badge/GUI-Java%20Swing-007396?style=for-the-badge&logo=java&logoColor=white)
 ![SQL Server](https://img.shields.io/badge/SQL%20Server-Supported-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white)
