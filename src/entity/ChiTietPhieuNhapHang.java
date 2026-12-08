@@ -1,107 +1,120 @@
 package entity;
 
-import java.math.BigDecimal;
-import java.util.Objects;
+import java.util.ArrayList;
+import java.util.List;
 
 public class ChiTietPhieuNhapHang {
     private PhieuNhapHang phieuNhapHang;
     private SanPham sanPham;
     private int soLuong;
-    private BigDecimal donGiaNhap;
+    private double donGiaNhap;
+    private String danhSachSerialTam;
 
-    public ChiTietPhieuNhapHang() {
-    }
+    public ChiTietPhieuNhapHang() {}
+
     public ChiTietPhieuNhapHang(PhieuNhapHang phieuNhapHang) {
         this.phieuNhapHang = phieuNhapHang;
     }
-    public ChiTietPhieuNhapHang(PhieuNhapHang phieuNhapHang, SanPham sanPham, int soLuong, BigDecimal donGiaNhap) {
-		this.phieuNhapHang = phieuNhapHang;
-		this.sanPham = sanPham;
-		this.soLuong = soLuong;
-		this.donGiaNhap = donGiaNhap;
-	}
-    
-	public PhieuNhapHang getPhieuNhapHang() {
+
+    public ChiTietPhieuNhapHang(
+            PhieuNhapHang phieuNhapHang, SanPham sanPham, int soLuong, double donGiaNhap) {
+        this.phieuNhapHang = phieuNhapHang;
+        this.sanPham = sanPham;
+        this.soLuong = soLuong;
+        this.donGiaNhap = donGiaNhap;
+    }
+
+    public ChiTietPhieuNhapHang(
+            PhieuNhapHang phieuNhapHang,
+            SanPham sanPham,
+            int soLuong,
+            double donGiaNhap,
+            String danhSachSerialTam) {
+        this(phieuNhapHang, sanPham, soLuong, donGiaNhap);
+        this.danhSachSerialTam = danhSachSerialTam;
+    }
+
+    public PhieuNhapHang getPhieuNhapHang() {
         return phieuNhapHang;
     }
+
     public void setPhieuNhapHang(PhieuNhapHang phieuNhapHang) {
-        if (phieuNhapHang == null) {
-            throw new IllegalArgumentException("Phiếu nhập hàng không được rỗng");
-        }
         this.phieuNhapHang = phieuNhapHang;
     }
 
     public SanPham getSanPham() {
         return sanPham;
     }
+
     public void setSanPham(SanPham sanPham) {
-        if (sanPham == null) {
-            throw new IllegalArgumentException("Sản phẩm không được rỗng");
-        }
         this.sanPham = sanPham;
     }
 
     public int getSoLuong() {
         return soLuong;
     }
+
     public void setSoLuong(int soLuong) {
-        if (soLuong <= 0) {
-            throw new IllegalArgumentException("Số lượng phải > 0");
-        }
         this.soLuong = soLuong;
     }
 
-    public BigDecimal getDonGiaNhap() {
-        return donGiaNhap != null ? donGiaNhap : BigDecimal.ZERO;
+    public double getDonGiaNhap() {
+        return donGiaNhap;
     }
-    public void setDonGiaNhap(BigDecimal donGiaNhap) {
-        if (donGiaNhap == null || donGiaNhap.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("Đơn giá nhập phải > 0");
-        }
+
+    public void setDonGiaNhap(double donGiaNhap) {
         this.donGiaNhap = donGiaNhap;
     }
 
-    public void setDonGiaNhap(double gia) {
-        setDonGiaNhap(BigDecimal.valueOf(gia));
-    }
-    public BigDecimal getDonGia() {
-        return getDonGiaNhap();
+    public String getDanhSachSerialTam() {
+        return danhSachSerialTam;
     }
 
-    public void setDonGia(BigDecimal gia) {
-        setDonGiaNhap(gia);
-    }
-    public void setDonGia(double gia) {
-        setDonGiaNhap(gia);
+    public void setDanhSachSerialTam(String danhSachSerialTam) {
+        this.danhSachSerialTam = danhSachSerialTam;
     }
 
-    public BigDecimal getThanhTien() {
-        return getDonGiaNhap().multiply(BigDecimal.valueOf(soLuong));
+    public List<String> tachDanhSachSerial() {
+        List<String> ketQua = new ArrayList<>();
+        if (danhSachSerialTam == null || danhSachSerialTam.trim().isEmpty()) {
+            return ketQua;
+        }
+        String[] phan = danhSachSerialTam.split("[;,\\n\\r]+");
+        for (String p : phan) {
+            String so = p.trim();
+            if (!so.isEmpty()) {
+                ketQua.add(so);
+            }
+        }
+        return ketQua;
     }
 
-    public double tinhThanhTienChiTiet() {
-        return getThanhTien().doubleValue();
+    public double getThanhTien() {
+        return donGiaNhap * soLuong;
     }
 
-    
     @Override
-	public boolean equals(Object obj) {
-		if (this == obj)
-			return true;
-		if (obj == null)
-			return false;
-		if (getClass() != obj.getClass())
-			return false;
-		ChiTietPhieuNhapHang other = (ChiTietPhieuNhapHang) obj;
-		return Objects.equals(phieuNhapHang, other.phieuNhapHang) && Objects.equals(sanPham, other.sanPham);
-	}
-	@Override
-	public int hashCode() {
-		return Objects.hash(phieuNhapHang, sanPham);
-	}
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof ChiTietPhieuNhapHang)) return false;
+        ChiTietPhieuNhapHang that = (ChiTietPhieuNhapHang) o;
+        String maPNA = phieuNhapHang == null ? null : phieuNhapHang.getMaPhieuNhap();
+        String maPNB = that.phieuNhapHang == null ? null : that.phieuNhapHang.getMaPhieuNhap();
+        String maSPA = sanPham == null ? null : sanPham.getMaSanPham();
+        String maSPB = that.sanPham == null ? null : that.sanPham.getMaSanPham();
+        return java.util.Objects.equals(maPNA, maPNB)
+                && java.util.Objects.equals(maSPA, maSPB);
+    }
+
+    @Override
+    public int hashCode() {
+        String maPN = phieuNhapHang == null ? null : phieuNhapHang.getMaPhieuNhap();
+        String maSP = sanPham == null ? null : sanPham.getMaSanPham();
+        return java.util.Objects.hash(maPN, maSP);
+    }
 
     @Override
     public String toString() {
-        return (sanPham != null ? sanPham.getTenSanPham() : "") + " x " + soLuong;
+        return String.valueOf(phieuNhapHang);
     }
 }

@@ -6,18 +6,62 @@ import entity.SanPham;
 import entity.TaiKhoan;
 
 import java.sql.Connection;
+import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Lớp xử lý dữ liệu Sản phẩm (Data Access Object)
- * Thực hiện các giao dịch thêm, sửa, xóa, truy vấn, tự sinh mã và khóa tồn kho.
- * @author Võ Văn Tuấn - MSSV: 24694721 (Nhóm 12)
- */
 public class SanPham_DAO {
+
+    private static final String SQL_CHON_SAN_PHAM_HIEU_DUNG =
+            "SELECT s.*, "
+                    + "CASE WHEN s.QuanLySerial = 1 THEN COALESCE("
+                    + "(SELECT MIN(CAST(sr.NgayNhap AS DATE)) "
+                    + "FROM dbo.SanPhamSerial sr "
+                    + "WHERE sr.MaSanPham = s.MaSanPham AND sr.TrangThai = N'Trong kho'), "
+                    + "s.NgayNhapGanNhat) "
+                    + "ELSE s.NgayNhapGanNhat END AS NgayTonHieuDung "
+                    + "FROM dbo.SanPham s";
+
+    private static String chuanHoaMaVach(String maVach, String maSanPham) {
+        if (maVach != null && !maVach.trim().isEmpty()) {
+            return maVach.trim();
+        }
+        String so = maSanPham == null ? "" : maSanPham.replaceAll("[^0-9]", "");
+        return "89385059" + so;
+    }
+
+    static SanPham docSanPham(ResultSet rs) throws SQLException {
+        SanPham sanPham = new SanPham();
+        sanPham.setMaSanPham(rs.getString("MaSanPham"));
+        sanPham.setTenSanPham(rs.getString("TenSanPham"));
+        sanPham.setLoaiHang(rs.getString("LoaiHang"));
+        sanPham.setThuongHieu(rs.getString("ThuongHieu"));
+        sanPham.setDonGiaBan(rs.getDouble("DonGiaBan"));
+        sanPham.setGiaNhap(rs.getDouble("GiaNhap"));
+        sanPham.setThongSoKiThuat(rs.getString("ThongSoKiThuat"));
+        sanPham.setXuatXu(rs.getString("XuatXu"));
+        sanPham.setTrangThai(rs.getString("TrangThai"));
+        sanPham.setThoiHanBaoHanh(rs.getInt("ThoiHanBaoHanh"));
+        sanPham.setSoLuongTon(rs.getInt("SoLuongTon"));
+        sanPham.setHinhAnh(rs.getString("HinhAnh"));
+        sanPham.setMaVach(rs.getString("MaVach"));
+        sanPham.setQuanLySerial(rs.getBoolean("QuanLySerial"));
+        Date ngayNhap = rs.getDate("NgayNhapGanNhat");
+        sanPham.setNgayNhapGanNhat(ngayNhap == null ? null : ngayNhap.toLocalDate());
+        return sanPham;
+    }
+
+    private static SanPham docSanPhamHieuDung(ResultSet rs) throws SQLException {
+        SanPham sanPham = docSanPham(rs);
+        Date ngayTon = rs.getDate("NgayTonHieuDung");
+        sanPham.setNgayNhapGanNhat(ngayTon == null ? null : ngayTon.toLocalDate());
+        return sanPham;
+    }
 
     /** Mã hiển thị trên form; không giữ chỗ trước khi người dùng Lưu. */
     public String layMaTiepTheo() throws SQLException {
@@ -47,53 +91,49 @@ public class SanPham_DAO {
 
     public List<SanPham> getAllSanPham() throws SQLException {
         List<SanPham> ds = new ArrayList<>();
-        String sql = "SELECT * FROM dbo.SanPham ORDER BY MaSanPham";
+        String sql = SQL_CHON_SAN_PHAM_HIEU_DUNG + " ORDER BY s.MaSanPham";
         Connection con = ConnectDB.getConnection();
         try (PreparedStatement stmt = con.prepareStatement(sql);
                 ResultSet rs = stmt.executeQuery()) {
             while (rs.next()) {
-                SanPham sanPham = new SanPham();
-                sanPham.setMaSanPham(rs.getString("MaSanPham"));
-                sanPham.setTenSanPham(rs.getString("TenSanPham"));
-                sanPham.setLoaiHang(rs.getString("LoaiHang"));
-                sanPham.setThuongHieu(rs.getString("ThuongHieu"));
-                sanPham.setDonGiaBan(rs.getDouble("DonGiaBan"));
-                sanPham.setGiaNhap(rs.getDouble("GiaNhap"));
-                sanPham.setThongSoKiThuat(rs.getString("ThongSoKiThuat"));
-                sanPham.setXuatXu(rs.getString("XuatXu"));
-                sanPham.setTrangThai(rs.getString("TrangThai"));
-                sanPham.setThoiHanBaoHanh(rs.getInt("ThoiHanBaoHanh"));
-                sanPham.setSoLuongTon(rs.getInt("SoLuongTon"));
-                sanPham.setHinhAnh(rs.getString("HinhAnh"));
-                ds.add(sanPham);
+                ds.add(docSanPhamHieuDung(rs));
             }
         }
         return ds;
     }
 
-    static SanPham tim(Connection con, String ma) throws SQLException {
+    public static SanPham tim(Connection con, String ma) throws SQLException {
         String sql = "SELECT * FROM dbo.SanPham WHERE MaSanPham=?";
         try (PreparedStatement stmt = con.prepareStatement(sql)) {
             stmt.setString(1, ma);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
-                    SanPham sanPham = new SanPham();
-                    sanPham.setMaSanPham(rs.getString("MaSanPham"));
-                    sanPham.setTenSanPham(rs.getString("TenSanPham"));
-                    sanPham.setLoaiHang(rs.getString("LoaiHang"));
-                    sanPham.setThuongHieu(rs.getString("ThuongHieu"));
-                    sanPham.setDonGiaBan(rs.getDouble("DonGiaBan"));
-                    sanPham.setGiaNhap(rs.getDouble("GiaNhap"));
-                    sanPham.setThongSoKiThuat(rs.getString("ThongSoKiThuat"));
-                    sanPham.setXuatXu(rs.getString("XuatXu"));
-                    sanPham.setTrangThai(rs.getString("TrangThai"));
-                    sanPham.setThoiHanBaoHanh(rs.getInt("ThoiHanBaoHanh"));
-                    sanPham.setSoLuongTon(rs.getInt("SoLuongTon"));
-                    sanPham.setHinhAnh(rs.getString("HinhAnh"));
-                    return sanPham;
+                    return docSanPham(rs);
                 } else {
                     return null;
                 }
+            }
+        }
+    }
+
+    public SanPham timTheoMaHoacMaVach(String maHoacBarcode) throws SQLException {
+        return timTheoMaHoacMaVach(ConnectDB.getConnection(), maHoacBarcode);
+    }
+
+    public SanPham timTheoMaHoacMaVach(Connection con, String maHoacBarcode) throws SQLException {
+        if (maHoacBarcode == null || maHoacBarcode.trim().isEmpty()) {
+            return null;
+        }
+        String khoaTim = maHoacBarcode.trim();
+        String sql = SQL_CHON_SAN_PHAM_HIEU_DUNG + " WHERE s.MaSanPham = ? OR s.MaVach = ?";
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setString(1, khoaTim);
+            stmt.setString(2, khoaTim);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return docSanPhamHieuDung(rs);
+                }
+                return null;
             }
         }
     }
@@ -112,10 +152,11 @@ public class SanPham_DAO {
                     || x.getThoiHanBaoHanh() < 0) {
                 throw new SQLException("Giá / bảo hành không được âm.");
             }
+            String maVach = chuanHoaMaVach(x.getMaVach(), maMoi);
             String sql =
                     "INSERT INTO dbo.SanPham"
-                        + " (MaSanPham,TenSanPham,LoaiHang,ThuongHieu,DonGiaBan,GiaNhap,ThongSoKiThuat,XuatXu,TrangThai,ThoiHanBaoHanh,SoLuongTon,HinhAnh)"
-                        + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)";
+                        + " (MaSanPham,TenSanPham,LoaiHang,ThuongHieu,DonGiaBan,GiaNhap,ThongSoKiThuat,XuatXu,TrangThai,ThoiHanBaoHanh,SoLuongTon,HinhAnh,MaVach,QuanLySerial,NgayNhapGanNhat)"
+                        + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
             try (PreparedStatement stmt = con.prepareStatement(sql)) {
                 stmt.setString(1, maMoi);
                 stmt.setString(2, x.getTenSanPham());
@@ -129,10 +170,18 @@ public class SanPham_DAO {
                 stmt.setInt(10, x.getThoiHanBaoHanh());
                 stmt.setInt(11, 0);
                 stmt.setString(12, x.getHinhAnh());
+                stmt.setString(13, maVach);
+                stmt.setBoolean(14, x.isQuanLySerial());
+                if (x.getNgayNhapGanNhat() == null) {
+                    stmt.setNull(15, Types.DATE);
+                } else {
+                    stmt.setDate(15, Date.valueOf(x.getNgayNhapGanNhat()));
+                }
                 stmt.executeUpdate();
             }
             con.commit();
             x.setMaSanPham(maMoi);
+            x.setMaVach(maVach);
         } catch (SQLException | RuntimeException e) {
             con.rollback();
             throw e;
@@ -215,9 +264,74 @@ public class SanPham_DAO {
                     || x.getThoiHanBaoHanh() < 0) {
                 throw new SQLException("Giá / bảo hành không được âm.");
             }
+            String sqlKhoa =
+                    "SELECT MaVach, QuanLySerial, SoLuongTon, NgayNhapGanNhat "
+                            + "FROM dbo.SanPham WITH (UPDLOCK, HOLDLOCK) WHERE MaSanPham = ?";
+            boolean tonTai = false;
+            String maVachCu = null;
+            boolean quanLySerialCu = false;
+            int soLuongTonCu = 0;
+            LocalDate ngayNhapRawCu = null;
+            try (PreparedStatement stmtKhoa = con.prepareStatement(sqlKhoa)) {
+                stmtKhoa.setString(1, x.getMaSanPham());
+                try (ResultSet rs = stmtKhoa.executeQuery()) {
+                    if (rs.next()) {
+                        tonTai = true;
+                        maVachCu = rs.getString("MaVach");
+                        quanLySerialCu = rs.getBoolean("QuanLySerial");
+                        soLuongTonCu = rs.getInt("SoLuongTon");
+                        Date d = rs.getDate("NgayNhapGanNhat");
+                        ngayNhapRawCu = d == null ? null : d.toLocalDate();
+                    }
+                }
+            }
+            if (!tonTai) {
+                throw new SQLException("Không tìm thấy dữ liệu để sửa.");
+            }
+
+            int soSerialDaCo = 0;
+            LocalDate ngaySerialTrongKhoCuNhat = null;
+            String sqlSerial =
+                    "SELECT COUNT(*), "
+                            + "MIN(CASE WHEN TrangThai = N'Trong kho' "
+                            + "THEN CAST(NgayNhap AS DATE) ELSE NULL END) "
+                            + "FROM dbo.SanPhamSerial WHERE MaSanPham = ?";
+            try (PreparedStatement stmtSr = con.prepareStatement(sqlSerial)) {
+                stmtSr.setString(1, x.getMaSanPham());
+                try (ResultSet rsSr = stmtSr.executeQuery()) {
+                    if (rsSr.next()) {
+                        soSerialDaCo = rsSr.getInt(1);
+                        Date dSr = rsSr.getDate(2);
+                        ngaySerialTrongKhoCuNhat = dSr == null ? null : dSr.toLocalDate();
+                    }
+                }
+            }
+
+            if (quanLySerialCu != x.isQuanLySerial()
+                    && (soLuongTonCu != 0 || soSerialDaCo > 0)) {
+                throw new SQLException(
+                        "Không thể đổi chế độ Quản lý Serial khi sản phẩm đang còn tồn kho hoặc đã"
+                                + " phát sinh mã Serial.");
+            }
+
+            String maVach =
+                    (x.getMaVach() != null && !x.getMaVach().trim().isEmpty())
+                            ? x.getMaVach().trim()
+                            : chuanHoaMaVach(maVachCu, x.getMaSanPham());
+            LocalDate ngayNhap;
+            if (x.getNgayNhapGanNhat() == null) {
+                ngayNhap = ngayNhapRawCu;
+            } else if (quanLySerialCu
+                    && ngayNhapRawCu != null
+                    && ngaySerialTrongKhoCuNhat != null
+                    && x.getNgayNhapGanNhat().equals(ngaySerialTrongKhoCuNhat)) {
+                ngayNhap = ngayNhapRawCu;
+            } else {
+                ngayNhap = x.getNgayNhapGanNhat();
+            }
             String sql2 =
                     "UPDATE dbo.SanPham SET"
-                        + " TenSanPham=?,LoaiHang=?,ThuongHieu=?,DonGiaBan=?,GiaNhap=?,ThongSoKiThuat=?,XuatXu=?,TrangThai=?,ThoiHanBaoHanh=?,HinhAnh=?"
+                        + " TenSanPham=?,LoaiHang=?,ThuongHieu=?,DonGiaBan=?,GiaNhap=?,ThongSoKiThuat=?,XuatXu=?,TrangThai=?,ThoiHanBaoHanh=?,HinhAnh=?,MaVach=?,QuanLySerial=?,NgayNhapGanNhat=?"
                         + " WHERE MaSanPham=?";
             int ketQua6;
             try (PreparedStatement stmt3 = con.prepareStatement(sql2)) {
@@ -231,13 +345,22 @@ public class SanPham_DAO {
                 stmt3.setString(8, x.getTrangThai());
                 stmt3.setInt(9, x.getThoiHanBaoHanh());
                 stmt3.setString(10, x.getHinhAnh());
-                stmt3.setString(11, x.getMaSanPham());
+                stmt3.setString(11, maVach);
+                stmt3.setBoolean(12, x.isQuanLySerial());
+                if (ngayNhap == null) {
+                    stmt3.setNull(13, Types.DATE);
+                } else {
+                    stmt3.setDate(13, Date.valueOf(ngayNhap));
+                }
+                stmt3.setString(14, x.getMaSanPham());
                 ketQua6 = stmt3.executeUpdate();
             }
             if (ketQua6 != 1) {
                 throw new SQLException("Không tìm thấy dữ liệu để sửa.");
             }
             con.commit();
+            x.setMaVach(maVach);
+            x.setNgayNhapGanNhat(ngayNhap);
         } catch (SQLException | RuntimeException e) {
             con.rollback();
             throw e;

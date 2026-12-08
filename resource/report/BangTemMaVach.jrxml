@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="BangTemMaVach" columnCount="2" printOrder="Horizontal"
+              pageWidth="595" pageHeight="842" columnWidth="268" columnSpacing="11"
+              leftMargin="24" rightMargin="24" topMargin="24" bottomMargin="24">
+    <field name="ngayXuat" class="java.lang.String"/>
+    <field name="nhanLoai" class="java.lang.String"/>
+    <field name="tenSanPham" class="java.lang.String"/>
+    <field name="dongGia" class="java.lang.String"/>
+    <field name="maCode128" class="java.lang.String"/>
+    <field name="anhMaVach" class="java.awt.Image"/>
+
+    <title>
+        <band height="54" splitType="Stretch">
+            <staticText>
+                <reportElement x="0" y="0" width="547" height="24" forecolor="#1B5E20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="12" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <text><![CDATA[SIÊU THỊ ĐIỆN MÁY GREENSMART — BẢNG TEM GIÁ & MÃ VẠCH SẢN PHẨM]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="0" y="24" width="547" height="16" forecolor="#374151"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="9" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Tem niêm yết giá & mã vạch bán lẻ  •  Ngày in: " + $F{ngayXuat}]]></textFieldExpression>
+            </textField>
+            <line>
+                <reportElement x="0" y="45" width="547" height="1" forecolor="#9CA3AF"/>
+            </line>
+        </band>
+    </title>
+
+    <detail>
+        <band height="124" splitType="Prevent">
+            <frame>
+                <reportElement x="0" y="0" width="268" height="118"/>
+                <box topPadding="6" leftPadding="8" bottomPadding="6" rightPadding="8">
+                    <pen lineWidth="0.75" lineStyle="Dashed" lineColor="#9CA3AF"/>
+                </box>
+                <textField>
+                    <reportElement x="0" y="0" width="252" height="14" forecolor="#1B5E20"/>
+                    <textElement verticalAlignment="Middle">
+                        <font fontName="Arial" size="8" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{nhanLoai}]]></textFieldExpression>
+                </textField>
+                <textField>
+                    <reportElement x="0" y="15" width="252" height="16" forecolor="#111827"/>
+                    <textElement verticalAlignment="Middle">
+                        <font fontName="Arial" size="9" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{tenSanPham}]]></textFieldExpression>
+                </textField>
+                <textField>
+                    <reportElement x="0" y="31" width="252" height="14" forecolor="#374151"/>
+                    <textElement verticalAlignment="Middle">
+                        <font fontName="Arial" size="8" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{dongGia}]]></textFieldExpression>
+                </textField>
+                <image scaleImage="RetainShape" hAlign="Center" vAlign="Middle">
+                    <reportElement x="6" y="47" width="240" height="42"/>
+                    <imageExpression><![CDATA[$F{anhMaVach}]]></imageExpression>
+                </image>
+                <textField>
+                    <reportElement x="0" y="90" width="252" height="15" forecolor="#111827"/>
+                    <textElement textAlignment="Center" verticalAlignment="Middle">
+                        <font fontName="Arial" size="9" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{maCode128}]]></textFieldExpression>
+                </textField>
+            </frame>
+        </band>
+    </detail>
+</jasperReport>
