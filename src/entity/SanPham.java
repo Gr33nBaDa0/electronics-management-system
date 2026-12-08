@@ -201,6 +201,19 @@ public class SanPham {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof SanPham)) return false;
+        SanPham that = (SanPham) o;
+        return java.util.Objects.equals(maSanPham, that.maSanPham);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(maSanPham);
+    }
+
+    @Override
     public String toString() {
         return maSanPham + " · " + tenSanPham;
     }

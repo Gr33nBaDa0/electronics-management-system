@@ -30,11 +30,8 @@ import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
-import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -94,7 +91,8 @@ public class DashboardQuanLy_GUI extends JPanel implements ActionListener {
                     new String[] {
                         "Hôm nay",
                         "7 ngày gần nhất",
-                        "30 ngày / Tháng này",
+                        "30 ngày gần nhất",
+                        "Tháng này",
                         "Tùy chọn khoảng ngày"
                     });
     private final JTextField txtTuNgay =
@@ -268,8 +266,21 @@ public class DashboardQuanLy_GUI extends JPanel implements ActionListener {
         chiSo.add(taoTheTienKetNoiBat());
         chiSo.add(taoTheKPI("Thu ròng kỳ đang xem", lblThuRong, lblMoTaThuRong));
         chiSo.add(taoTheKPI("Hóa đơn thanh toán", lblHoaDon, lblMoTaHoaDon));
-        chiSo.add(taoTheKPI("Phiếu chờ duyệt", lblChoDuyet, lblMoTaChoDuyet));
-        chiSo.add(taoTheKPI("SP tồn đọng lâu", lblTonLau, lblMoTaTonLau));
+        chiSo.add(taoTheKPI("Phiếu chờ hiện tại", lblChoDuyet, lblMoTaChoDuyet));
+        JPanel theTon = taoTheKPI("SP tồn đọng lâu", lblTonLau, lblMoTaTonLau);
+        MouseAdapter locTon = new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                cboLoaiHang.setSelectedIndex(0);
+                cboThuongHieu.setSelectedIndex(0);
+                cboCheDoSP.setSelectedIndex(0);
+                taiBangPhanTichSP();
+                tableSP.requestFocusInWindow();
+            }
+        };
+        theTon.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        theTon.addMouseListener(locTon);
+        for (java.awt.Component c : theTon.getComponents()) c.addMouseListener(locTon);
+        chiSo.add(theTon);
         return chiSo;
     }
 
@@ -471,7 +482,7 @@ public class DashboardQuanLy_GUI extends JPanel implements ActionListener {
                                     l.setForeground(GiaoDien.SUCCESS);
                                     l.setFont(GiaoDien.phong(Font.BOLD, 13));
                                 }
-                            } else if (col == 7 && v != null && "9,999.0".equals(v.toString())) {
+                            } else if (col == 7 && v != null && "Chưa bán trong kỳ".equals(v.toString())) {
                                 l.setToolTipText(
                                         "Chưa phát sinh bán trong kỳ (SL bán = 0) → quy ước DOI = 9,999.0 ngày");
                             } else {
@@ -588,8 +599,8 @@ public class DashboardQuanLy_GUI extends JPanel implements ActionListener {
                 denNgayDangXem = homNay;
                 txtTuNgay.setText(GiaoDien.ngayVN(tuNgayDangXem));
                 txtDenNgay.setText(GiaoDien.ngayVN(denNgayDangXem));
-            } else if (idx == 2) {
-                tuNgayDangXem = homNay.minusDays(29);
+            } else if (idx == 2 || idx == 3) {
+                tuNgayDangXem = idx == 3 ? homNay.withDayOfMonth(1) : homNay.minusDays(29);
                 denNgayDangXem = homNay;
                 txtTuNgay.setText(GiaoDien.ngayVN(tuNgayDangXem));
                 txtDenNgay.setText(GiaoDien.ngayVN(denNgayDangXem));
@@ -634,7 +645,7 @@ public class DashboardQuanLy_GUI extends JPanel implements ActionListener {
             } else if (tu.equals(homNay.minusDays(29)) && den.equals(homNay)) {
                 cboKy.setSelectedIndex(2);
             } else {
-                cboKy.setSelectedIndex(3);
+                cboKy.setSelectedIndex(tu.equals(homNay.withDayOfMonth(1)) && den.equals(homNay) ? 3 : 4);
             }
         } finally {
             dangCapNhatBoLoc = false;
@@ -704,7 +715,7 @@ public class DashboardQuanLy_GUI extends JPanel implements ActionListener {
             lblTonLau.setText(String.valueOf(spTonLau));
             lblTonLau.setForeground(spTonLau > 0 ? ERROR : PRIMARY);
             lblMoTaTonLau.setText(
-                    "Chậm luân chuyển · " + spTonThap + " SP tồn ≤ " + Dashboard_BUS.NGUONG_TON_THAP);
+                    "Toàn cửa hàng · Bấm để lọc");
 
             // 3. Cập nhật nhãn số lượng trên thanh Quy trình vận hành 5 bước
             btnBuoc1CaKet.setText("1. Két đang mở (" + soQuayMo + ")");
@@ -881,8 +892,8 @@ public class DashboardQuanLy_GUI extends JPanel implements ActionListener {
         for (Object[] r : dsSP) {
             double doi = ((Number) r[7]).doubleValue();
             String doiText =
-                    doi >= 9999.0
-                            ? "9,999.0"
+                    ((Number) r[4]).intValue() > 0 && ((Number) r[5]).intValue() == 0
+                            ? "Chưa bán trong kỳ"
                             : String.format(Locale.US, "%.1f", doi);
             if ("Tồn đọng chậm luân chuyển".equals(r[8])) {
                 demTonDong++;
@@ -907,7 +918,7 @@ public class DashboardQuanLy_GUI extends JPanel implements ActionListener {
                         + demTonDong
                         + " SP tồn đọng chậm luân chuyển) · Kỳ "
                         + soNgayKy
-                        + " ngày · Công thức DOI = Tồn ÷ (SL bán kỳ / Số ngày kỳ), SL bán = 0 → 9,999 ngày.");
+                        + " ngày · Công thức DOI = Tồn ÷ (SL bán kỳ / Số ngày kỳ), SL bán = 0 → Chưa bán trong kỳ.");
     }
 
     private void capNhatBieuDo() throws SQLException {
@@ -1110,15 +1121,7 @@ public class DashboardQuanLy_GUI extends JPanel implements ActionListener {
     }
 
     private Properties docThietLap() throws IOException {
-        Properties p = new Properties();
-        Path f = Paths.get("config.properties");
-        if (!Files.exists(f)) f = Paths.get("config.example.properties");
-        if (Files.exists(f)) {
-            try (Reader r = Files.newBufferedReader(f)) {
-                p.load(r);
-            }
-        }
-        return p;
+        return until.ThietLap.doc();
     }
 
     private double docMucTieu() throws IOException {
@@ -1145,7 +1148,7 @@ public class DashboardQuanLy_GUI extends JPanel implements ActionListener {
         Properties p = docThietLap();
         p.setProperty(
                 "dashboard.target." + LocalDate.now(), InHoaDon.tien(tien).replace(",", ""));
-        try (Writer w = Files.newBufferedWriter(Paths.get("config.properties"))) {
+        try (Writer w = Files.newBufferedWriter(until.ThietLap.duongDan())) {
             p.store(w, "GreenSmart settings");
         }
         mucTieu = tien;

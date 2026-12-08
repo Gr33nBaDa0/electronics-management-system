@@ -131,7 +131,9 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
                             "Ngành hàng",
                             "Tồn hiện tại",
                             "SL bán",
+                            "SL tặng",
                             "SL trả",
+                            "Tiền hoàn gồm VAT",
                             "Doanh thu hàng",
                             "Lợi nhuận gộp",
                             "Tuổi tồn / DOI",
@@ -192,7 +194,7 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
         boLoc.add(thanhLocTrai, BorderLayout.CENTER);
         boLoc.add(thanhNutPhai, BorderLayout.EAST);
 
-        // 2. Dải 5 thẻ KPI
+        // 2. Dải 5 thẻ KPI quản trị
         JPanel luoiKpi = new JPanel(new GridLayout(1, 5, 10, 0));
         luoiKpi.setOpaque(false);
         luoiKpi.add(taoTheKpi("TỔNG TIỀN THU", lblKpiThu, lblPhuThu, new Color(0xECFDF5)));
@@ -242,24 +244,11 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
         chiaTab1.setBorder(null);
         chiaTab1.setOpaque(false);
 
-        // Tab 4: Ngành hàng & Nhân viên
-        JPanel tabNganhVaNV = new JPanel(new GridLayout(2, 1, 0, 10));
-        tabNganhVaNV.setOpaque(false);
-        tabNganhVaNV.add(
-                GiaoDien.the(
-                        "Tổng hợp hiệu quả theo 11 Ngành hàng",
-                        GiaoDien.cuon(tableNganh),
-                        null));
-        tabNganhVaNV.add(
-                GiaoDien.the(
-                        "Bảng xếp hạng hiệu suất Nhân viên theo ca trực",
-                        GiaoDien.cuon(tableNV),
-                        null));
-
         tabs.addTab("Biểu đồ & Gợi ý điều hành", chiaTab1);
         tabs.addTab("Tiền thu & Hoàn trả", GiaoDien.cuon(table));
         tabs.addTab("Sản phẩm, Lợi nhuận & Tồn kho", GiaoDien.cuon(tableSP));
-        tabs.addTab("Ngành hàng & Nhân viên", tabNganhVaNV);
+        tabs.addTab("Theo Ngành hàng", GiaoDien.cuon(tableNganh));
+        tabs.addTab("Hiệu suất Nhân viên", GiaoDien.cuon(tableNV));
 
         add(
                 GiaoDien.the(
@@ -415,7 +404,20 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
                         });
             }
 
-            // 2. Dữ liệu chi tiết Sản phẩm, Lợi nhuận gộp & Vòng quay tồn
+            double thuThuan = InHoaDon.tron(thu - hoan);
+            double tyLeHoan = thu > 0 ? Math.round((hoan * 1000.0) / thu) / 10.0 : 0.0;
+            double aov = tongDon > 0 ? HoaDon.lamTronTien(thu / tongDon) : 0.0;
+
+            lblKpiThu.setText(formatGia(thu) + " đ");
+            lblPhuThu.setText(tongDon + " đơn · TB " + formatGia(aov) + " đ/đơn");
+            lblKpiHoan.setText(formatGia(hoan) + " đ");
+            lblPhuHoan.setText("Tỷ lệ hoàn trả: " + tyLeHoan + "%");
+            lblKpiThuan.setText(formatGia(thuThuan) + " đ");
+            lblPhuThuan.setText("Thu sau hoàn (gồm VAT)");
+
+            duLieuTheoNgay = baoCaoBUS.chuoiDoanhThuTheoNgay(listDoanhThu);
+
+            // 2. Dữ liệu chi tiết Sản phẩm, Lợi nhuận gộp & Vòng quay tồn (chỉ ADMIN)
             List<Object[]> chiTietSP =
                     baoCaoBUS.chiTietSanPhamVaLoiNhuan(a, b, loaiLoc, hangLoc, tk);
             double tongLoiNhuanGop = 0.0;
@@ -436,7 +438,7 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
                 if ("Sắp hết hàng".equals(danhGia) || "Hết hàng".equals(danhGia)) soSapHet++;
 
                 String chuoiDoi =
-                        doi >= 9999.0
+                        ((Number) r[4]).intValue() > 0 && ((Number) r[5]).intValue() == 0
                                 ? (soNgayTon + " ngày · Chưa bán")
                                 : (soNgayTon + " ngày · DOI " + doi + "d");
 
@@ -447,7 +449,9 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
                             r[2],
                             r[4],
                             r[5],
+                            r[13],
                             r[6],
+                            formatGia(((Number) r[14]).doubleValue()),
                             formatGia(dtSP),
                             formatGia(lnSP),
                             chuoiDoi,
@@ -455,7 +459,7 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
                         });
             }
 
-            // 3. Ngành hàng & Nhân viên
+            // 3. Ngành hàng & Nhân viên (chỉ ADMIN)
             duLieuNganh = baoCaoBUS.tongHopTheoNganhHang(chiTietSP);
             for (int i = 0; i < duLieuNganh.size(); i++) {
                 Object[] r = duLieuNganh.get(i);
@@ -484,28 +488,16 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
                         });
             }
 
-            // 4. Cập nhật 5 thẻ KPI
-            double thuThuan = InHoaDon.tron(thu - hoan);
-            double tyLeHoan = thu > 0 ? Math.round((hoan * 1000.0) / thu) / 10.0 : 0.0;
             double bienGop =
                     tongDoanhThuHang > 0
                             ? Math.round((tongLoiNhuanGop * 1000.0) / tongDoanhThuHang) / 10.0
                             : 0.0;
-            double aov = tongDon > 0 ? HoaDon.lamTronTien(thu / tongDon) : 0.0;
-
-            lblKpiThu.setText(formatGia(thu) + " đ");
-            lblPhuThu.setText(tongDon + " đơn · TB " + formatGia(aov) + " đ/đơn");
-            lblKpiHoan.setText(formatGia(hoan) + " đ");
-            lblPhuHoan.setText("Tỷ lệ hoàn trả: " + tyLeHoan + "%");
-            lblKpiThuan.setText(formatGia(thuThuan) + " đ");
-            lblPhuThuan.setText("Thu sau hoàn (gồm VAT)");
             lblKpiLoiNhuan.setText(formatGia(tongLoiNhuanGop) + " đ");
             lblPhuLoiNhuan.setText("Biên lợi nhuận gộp hàng hóa: " + bienGop + "%");
             lblKpiTon.setText((soTonLau + soSapHet) + " mặt hàng");
             lblPhuTon.setText(soTonLau + " tồn lâu ≥30d · " + soSapHet + " tồn thấp ≤5");
 
             // 5. Cập nhật Biểu đồ & Gợi ý điều hành
-            duLieuTheoNgay = baoCaoBUS.chuoiDoanhThuTheoNgay(listDoanhThu);
             pnlBieuDoNgay.repaint();
             pnlBieuDoNganh.repaint();
 
@@ -579,7 +571,7 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
                 sbGoiY.append("• ").append(danhSachGoiY.get(i));
             }
 
-            // Xuất bảng tương ứng với tab đang mở (mặc định Tab 0 xuất bảng Ngành hàng tổng hợp)
+            // Xuất bảng tương ứng với tab đang mở
             int tabIdx = tabs.getSelectedIndex();
             DefaultTableModel nguon;
             String tenBang;
@@ -589,6 +581,9 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
             } else if (tabIdx == 2) {
                 nguon = modelSP;
                 tenBang = "BẢNG PHÂN TÍCH SẢN PHẨM, DOANH THU & LỢI NHUẬN GỘP";
+            } else if (tabIdx == 4) {
+                nguon = modelNV;
+                tenBang = "BẢNG XẾP HẠNG HIỆU SUẤT NHÂN VIÊN THEO CA TRỰC";
             } else {
                 nguon = modelNganh;
                 tenBang = "BẢNG TỔNG HỢP DOANH THU & LỢI NHUẬN THEO NGÀNH HÀNG";
@@ -619,7 +614,7 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
 
             String h1 = nguon.getColumnName(0);
             String h2 = nguon.getColumnName(1);
-            String h3 = nguon == modelSP ? "Tồn / Bán" : nguon.getColumnName(2);
+            String h3 = nguon == modelSP ? "Bán / Tặng / Trả" : nguon.getColumnName(2);
             String h4 = nguon == modelSP ? "Doanh thu" : nguon.getColumnName(3);
             String h5 = nguon == modelSP ? "Lợi nhuận" : nguon.getColumnName(4);
             String h6 = nguon == modelSP ? "Đánh giá tồn" : nguon.getColumnName(5);
@@ -658,10 +653,10 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
                     String c5;
                     String c6;
                     if (nguon == modelSP) {
-                        c3 = nguon.getValueAt(r, 3) + " / " + nguon.getValueAt(r, 4);
-                        c4 = String.valueOf(nguon.getValueAt(r, 6));
-                        c5 = String.valueOf(nguon.getValueAt(r, 7));
-                        c6 = String.valueOf(nguon.getValueAt(r, 9));
+                        c3 = nguon.getValueAt(r, 4) + " / " + nguon.getValueAt(r, 5) + " / " + nguon.getValueAt(r, 6);
+                        c4 = String.valueOf(nguon.getValueAt(r, 8));
+                        c5 = String.valueOf(nguon.getValueAt(r, 9));
+                        c6 = String.valueOf(nguon.getValueAt(r, 11));
                     } else {
                         c3 = String.valueOf(nguon.getValueAt(r, 2));
                         c4 = String.valueOf(nguon.getValueAt(r, 3));
@@ -731,7 +726,11 @@ public class BaoCao_GUI extends JPanel implements ActionListener {
             if (f.getSelectedFile().exists() && !xacNhan(this, "Ghi đè file đã có?")) return;
             int idx = tabs.getSelectedIndex();
             DefaultTableModel m =
-                    idx == 1 ? model : idx == 2 ? modelSP : idx == 3 ? modelNganh : modelSP;
+                    idx == 1
+                            ? model
+                            : idx == 2
+                                    ? modelSP
+                                    : idx == 3 ? modelNganh : idx == 4 ? modelNV : modelSP;
             StringBuilder s = new StringBuilder("\ufeff");
             for (int r = -1; r < m.getRowCount(); r++) {
                 for (int c = 0; c < m.getColumnCount(); c++) {

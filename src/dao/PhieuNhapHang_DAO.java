@@ -20,13 +20,32 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class PhieuNhapHang_DAO {
 
     public static final String HEADER_CSV_MAU =
             "MaSanPham,MaVach,SoLuong,DonGiaNhap,DanhSachSerial";
+
+    private String taoMaTiepTheo(Connection con) throws SQLException {
+        if (con == null || con.isClosed()) throw new SQLException("Chưa kết nối SQL.");
+        int nam = LocalDate.now().getYear();
+        String tienTo = "PN" + nam;
+        String sql = "SELECT TOP (1) MaPhieuNhap FROM dbo.PhieuNhapHang WITH (UPDLOCK,HOLDLOCK)"
+                + " WHERE MaPhieuNhap LIKE ? ORDER BY MaPhieuNhap DESC";
+        int lonNhat = 0;
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setString(1, tienTo + "%");
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) lonNhat = Integer.parseInt(rs.getString(1).substring(tienTo.length()));
+            }
+        }
+        if (lonNhat >= 99999) throw new SQLException("Đã hết dải mã PN năm " + nam + ".");
+        return tienTo + String.format(Locale.ROOT, "%05d", lonNhat + 1);
+    }
 
     public List<PhieuNhapHang> getAllPhieuNhapHang() throws SQLException {
         List<PhieuNhapHang> ds = new ArrayList<>();
@@ -89,14 +108,7 @@ public class PhieuNhapHang_DAO {
             String id = p.getMaPhieuNhap();
             boolean taoMoi = (id == null || id.trim().isEmpty());
             if (taoMoi) {
-                id =
-                        "PN"
-                                + java.util
-                                        .UUID
-                                        .randomUUID()
-                                        .toString()
-                                        .replace("-", "")
-                                        .substring(0, 16);
+                id = taoMaTiepTheo(con);
                 String sql =
                         "INSERT INTO dbo.PhieuNhapHang"
                                 + " (MaPhieuNhap,SoChungTu,NhaCungCap,NguoiGiao,MaNhanVienLap)"

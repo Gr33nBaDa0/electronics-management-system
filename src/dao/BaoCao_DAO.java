@@ -21,6 +21,18 @@ import java.util.Objects;
 
 public class BaoCao_DAO {
 
+    private static List<String> maTrongKy(Connection con, String sql, LocalDate tu, LocalDate den) throws SQLException {
+        List<String> ds = new ArrayList<>();
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setDate(1, java.sql.Date.valueOf(tu));
+            stmt.setDate(2, java.sql.Date.valueOf(den));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) ds.add(rs.getString(1));
+            }
+        }
+        return ds;
+    }
+
     /** Ngày báo cáo là ngày của ca thu/hoàn, giữ nguyên quy tắc kế toán theo ca của hệ thống. */
     public List<Object[]> doanhThu(LocalDate tu, LocalDate den, TaiKhoan tk) throws SQLException {
         if (tu == null || den == null || den.isBefore(tu)) {
@@ -28,6 +40,17 @@ public class BaoCao_DAO {
         }
         new TaiKhoan_DAO().kiemTraQuyen(tk, true);
         return docDoanhThu(ConnectDB.getConnection(), tu, den, null);
+    }
+
+    /** Báo cáo tiền thu & hoàn trả cá nhân của chính nhân viên đang đăng nhập. */
+    public List<Object[]> doanhThuCaNhan(LocalDate tu, LocalDate den, TaiKhoan tk)
+            throws SQLException {
+        if (tu == null || den == null || den.isBefore(tu)) {
+            throw new SQLException("Khoảng ngày không hợp lệ.");
+        }
+        new TaiKhoan_DAO().kiemTraQuyen(tk, false);
+        String maNV = tk.getNhanVien().getMaNhanVien();
+        return docDoanhThu(ConnectDB.getConnection(), tu, den, maNV);
     }
 
     // DAO lọc chứng từ; mỗi hóa đơn tự tính tiền bằng entity.
@@ -64,7 +87,7 @@ public class BaoCao_DAO {
                 "SELECT p.MaPhieuDoiTra,ca.Ngay,h.HinhThucThanhToan FROM dbo.PhieuDoiTra p"
                         + " JOIN dbo.HoaDon h ON h.MaHoaDon=p.MaHoaDonGoc"
                         + " JOIN dbo.PhanCongCa ca ON ca.MaPhanCong=p.MaPhanCongHoanTien"
-                        + " WHERE p.TrangThai=N'Hoàn tất' AND ca.Ngay>=? AND ca.Ngay<=?"
+                        + " WHERE p.TrangThai=N'Hoàn tất' AND p.ChoDoiSoatChi=0 AND ca.Ngay>=? AND ca.Ngay<=?"
                         + (nv == null ? "" : " AND ca.MaNhanVien=?");
         try (PreparedStatement stmt = con.prepareStatement(sql)) {
             stmt.setDate(1, java.sql.Date.valueOf(tu));
@@ -119,7 +142,7 @@ public class BaoCao_DAO {
         List<ChiTietHoaDon> ban = new ArrayList<>();
         String sql =
                 "SELECT d.MaHoaDon,d.MaSanPham,d.SoLuong FROM dbo.ChiTietHoaDon d"
-                        + " JOIN dbo.HoaDon h ON h.MaHoaDon=d.MaHoaDon"
+                        + " JOIN dbo.HoaDon h ON h.MaHoaDon=d.MaHoaDon AND d.LaQuaTang=0"
                         + " JOIN dbo.PhanCongCa ca ON ca.MaPhanCong=h.MaPhanCong"
                         + " WHERE h.TrangThaiThanhToan=N'Đã thanh toán' AND ca.Ngay>=? AND ca.Ngay<=?";
         try (PreparedStatement stmt = con.prepareStatement(sql)) {
@@ -186,12 +209,24 @@ public class BaoCao_DAO {
         return ds;
     }
 
+    private static int timViTriSanPham(List<SanPham> ds, String maSP) {
+        if (maSP == null) {
+            return -1;
+        }
+        for (int i = 0; i < ds.size(); i++) {
+            if (maSP.equalsIgnoreCase(ds.get(i).getMaSanPham())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     /**
      * Phân tích chi tiết Sản phẩm, Doanh thu hàng, Lợi nhuận gộp ước tính và Vòng quay tồn (DOI).
-     * Mỗi phần tử Object[13]:
+     * Mỗi phần tử Object[15]:
      * [0: maSP, 1: tenSP, 2: loaiHang, 3: thuongHieu, 4: soLuongTon,
      *  5: slBanMua, 6: slTra, 7: doanhThuThuanSP, 8: giaVonSP, 9: loiNhuanGop,
-     *  10: soNgayTon, 11: doiNgay, 12: danhGiaTon].
+     *  10: soNgayTon, 11: doiNgay, 12: danhGiaTon, 13: slTang, 14: hoanThucTe].
      */
     public List<Object[]> chiTietSanPhamVaLoiNhuan(
             LocalDate tu, LocalDate den, String loaiLoc, String hangLoc, TaiKhoan tk)
@@ -214,56 +249,66 @@ public class BaoCao_DAO {
                         || "Tất cả".equalsIgnoreCase(hangLoc.trim());
 
         List<SanPham> tatCaSP = new SanPham_DAO().getAllSanPham();
+        int tongSP = tatCaSP.size();
 
-        // Đọc chi tiết bán trong kỳ: [maSP, soLuong, donGia, laQuaTang]
-        List<Object[]> dongBan = new ArrayList<>();
-        String sqlBan =
-                "SELECT d.MaSanPham, d.SoLuong, d.DonGia, d.LaQuaTang "
-                        + "FROM dbo.ChiTietHoaDon d "
-                        + "JOIN dbo.HoaDon h ON h.MaHoaDon = d.MaHoaDon "
-                        + "JOIN dbo.PhanCongCa ca ON ca.MaPhanCong = h.MaPhanCong "
-                        + "WHERE h.TrangThaiThanhToan = N'Đã thanh toán' "
-                        + "AND ca.Ngay >= ? AND ca.Ngay <= ?";
-        try (PreparedStatement st = con.prepareStatement(sqlBan)) {
-            st.setDate(1, java.sql.Date.valueOf(tu));
-            st.setDate(2, java.sql.Date.valueOf(den));
-            try (ResultSet rs = st.executeQuery()) {
-                while (rs.next()) {
-                    dongBan.add(
-                            new Object[] {
-                                rs.getString(1),
-                                Integer.valueOf(rs.getInt(2)),
-                                Double.valueOf(rs.getDouble(3)),
-                                Boolean.valueOf(rs.getBoolean(4))
-                            });
-                }
+        // Doanh thu hàng và giá vốn chưa VAT. Đối chiếu tiền hoàn gồm VAT theo từng phiếu.
+        double[] thuHang = new double[tongSP];
+        double[] traHang = new double[tongSP];
+        double[] hoanThucTe = new double[tongSP];
+        double[] giaVonTheoSP = new double[tongSP];
+        int[][] soLuong = new int[tongSP][3];
+
+        String sqlBan = "SELECT h.MaHoaDon FROM dbo.HoaDon h JOIN dbo.PhanCongCa ca ON ca.MaPhanCong=h.MaPhanCong"
+                + " WHERE h.TrangThaiThanhToan=N'Đã thanh toán' AND ca.Ngay BETWEEN ? AND ?";
+        List<String> dsMaHD = maTrongKy(con, sqlBan, tu, den);
+        for (int i = 0; i < dsMaHD.size(); i++) {
+            String maHD = dsMaHD.get(i);
+            List<ChiTietHoaDon> ds = new ChiTietHoaDon_DAO().getTheoHoaDon(con, maHD);
+            if (ds.isEmpty()) continue;
+            HoaDon hd = ds.get(0).getHoaDon();
+            for (int j = 0; j < ds.size(); j++) {
+                ChiTietHoaDon d = ds.get(j);
+                int idx = timViTriSanPham(tatCaSP, d.getSanPham().getMaSanPham());
+                if (idx < 0) continue;
+                giaVonTheoSP[idx] += d.getGiaVonLucBan() * d.getSoLuong();
+                soLuong[idx][d.isLaQuaTang() ? 1 : 0] += d.getSoLuong();
+            }
+            List<Object[]> phanBo = hd.phanBoTienThucTra(ds);
+            for (int j = 0; j < phanBo.size(); j++) {
+                Object[] dong = phanBo.get(j);
+                int idx = timViTriSanPham(tatCaSP, (String) dong[0]);
+                if (idx < 0) continue;
+                double giaTri = ((Number) dong[1]).doubleValue() / (1 + hd.getThueSuatVAT());
+                thuHang[idx] += giaTri;
             }
         }
 
-        // Đọc chi tiết hoàn trả trong kỳ: [maSP, soLuongTra, donGiaGoc, laQuaTang, loaiTinhTrang]
-        List<Object[]> dongTra = new ArrayList<>();
-        String sqlTra =
-                "SELECT d.MaSanPham, d.SoLuongTra, ct.DonGia, d.LaQuaTang, d.LoaiTinhTrang "
-                        + "FROM dbo.ChiTietDoiTra d "
-                        + "JOIN dbo.PhieuDoiTra p ON p.MaPhieuDoiTra = d.MaPhieuDoiTra "
-                        + "JOIN dbo.PhanCongCa ca ON ca.MaPhanCong = p.MaPhanCongHoanTien "
-                        + "JOIN dbo.ChiTietHoaDon ct ON ct.MaHoaDon = d.MaHoaDon "
-                        + "  AND ct.MaSanPham = d.MaSanPham AND ct.LaQuaTang = d.LaQuaTang "
-                        + "WHERE p.TrangThai = N'Hoàn tất' AND ca.Ngay >= ? AND ca.Ngay <= ?";
-        try (PreparedStatement st = con.prepareStatement(sqlTra)) {
-            st.setDate(1, java.sql.Date.valueOf(tu));
-            st.setDate(2, java.sql.Date.valueOf(den));
-            try (ResultSet rs = st.executeQuery()) {
-                while (rs.next()) {
-                    dongTra.add(
-                            new Object[] {
-                                rs.getString(1),
-                                Integer.valueOf(rs.getInt(2)),
-                                Double.valueOf(rs.getDouble(3)),
-                                Boolean.valueOf(rs.getBoolean(4)),
-                                rs.getString(5)
-                            });
+        String sqlTra = "SELECT p.MaPhieuDoiTra FROM dbo.PhieuDoiTra p JOIN dbo.PhanCongCa ca ON ca.MaPhanCong=p.MaPhanCongHoanTien"
+                + " WHERE p.TrangThai=N'Hoàn tất' AND ca.Ngay BETWEEN ? AND ?";
+        ChiTietDoiTra_DAO traDAO = new ChiTietDoiTra_DAO();
+        List<String> dsMaPhieu = maTrongKy(con, sqlTra, tu, den);
+        for (int i = 0; i < dsMaPhieu.size(); i++) {
+            String maPhieu = dsMaPhieu.get(i);
+            List<ChiTietDoiTra> ds = traDAO.getTheoPhieu(con, maPhieu);
+            if (ds.isEmpty()) continue;
+            HoaDon hd = HoaDon_DAO.tim(con, ds.get(0).getChiTietHoaDon().getHoaDon().getMaHoaDon(), false);
+            for (int j = 0; j < ds.size(); j++) {
+                ChiTietDoiTra d = ds.get(j);
+                int idx = timViTriSanPham(tatCaSP, d.getChiTietHoaDon().getSanPham().getMaSanPham());
+                if (idx < 0) continue;
+                soLuong[idx][2] += d.getSoLuongTra();
+                if (d.isNguyenVen()) {
+                    giaVonTheoSP[idx] -= d.getChiTietHoaDon().getGiaVonLucBan() * d.getSoLuongTra();
                 }
+            }
+            List<Object[]> dsHoan = traDAO.getTienHoanTinhLai(con, maPhieu);
+            for (int j = 0; j < dsHoan.size(); j++) {
+                Object[] dong = dsHoan.get(j);
+                int idx = timViTriSanPham(tatCaSP, (String) dong[0]);
+                if (idx < 0) continue;
+                double tien = ((Number) dong[1]).doubleValue();
+                hoanThucTe[idx] += tien;
+                traHang[idx] += tien / (1 + hd.getThueSuatVAT());
             }
         }
 
@@ -273,54 +318,18 @@ public class BaoCao_DAO {
             if (!tatCaLoai && !loaiLoc.trim().equalsIgnoreCase(sp.getLoaiHang())) continue;
             if (!tatCaHang && !hangLoc.trim().equalsIgnoreCase(sp.getThuongHieu())) continue;
 
-            int slBan = 0;
-            int slTang = 0;
-            double doanhThuSP = 0.0;
-            for (int j = 0; j < dongBan.size(); j++) {
-                Object[] b = dongBan.get(j);
-                if (sp.getMaSanPham().equalsIgnoreCase((String) b[0])) {
-                    int sl = ((Number) b[1]).intValue();
-                    double dg = ((Number) b[2]).doubleValue();
-                    boolean qt = ((Boolean) b[3]).booleanValue();
-                    if (qt) {
-                        slTang += sl;
-                    } else {
-                        slBan += sl;
-                        doanhThuSP += sl * dg;
-                    }
-                }
-            }
-
-            int slTra = 0;
-            int slTraNguyenVen = 0;
-            double tienTruTra = 0.0;
-            for (int j = 0; j < dongTra.size(); j++) {
-                Object[] t = dongTra.get(j);
-                if (sp.getMaSanPham().equalsIgnoreCase((String) t[0])) {
-                    int sl = ((Number) t[1]).intValue();
-                    double dg = ((Number) t[2]).doubleValue();
-                    boolean qt = ((Boolean) t[3]).booleanValue();
-                    String loaiTT = (String) t[4];
-                    slTra += sl;
-                    if ("Nguyên vẹn".equalsIgnoreCase(loaiTT == null ? "" : loaiTT.trim())) {
-                        slTraNguyenVen += sl;
-                    }
-                    if (!qt) {
-                        tienTruTra += sl * dg;
-                    }
-                }
-            }
-
-            double doanhThuThuan = HoaDon.lamTronTien(Math.max(0.0, doanhThuSP - tienTruTra));
-            int slXuatKhoRong = Math.max(0, (slBan + slTang) - slTraNguyenVen);
-            double giaVon = HoaDon.lamTronTien(slXuatKhoRong * sp.getGiaNhap());
+            int slBan = soLuong[i][0];
+            int slTang = soLuong[i][1];
+            int slTra = soLuong[i][2];
+            double doanhThuThuan = HoaDon.lamTronTien(thuHang[i] - traHang[i]);
+            double giaVon = HoaDon.lamTronTien(giaVonTheoSP[i]);
             double loiNhuanGop = HoaDon.lamTronTien(doanhThuThuan - giaVon);
 
             int soNgayTon =
                     sp.getSoLuongTon() <= 0
                             ? 0
                             : Dashboard_DAO.tinhSoNgayTon(null, sp.getNgayNhapGanNhat(), homNay);
-            int tongBanKy = slBan + slTang;
+            int tongBanKy = slBan;
             double doi =
                     Dashboard_DAO.tinhDoiNgayDuKien(sp.getSoLuongTon(), tongBanKy, soNgayKy);
             String danhGia =
@@ -340,7 +349,9 @@ public class BaoCao_DAO {
                         Double.valueOf(loiNhuanGop),
                         Integer.valueOf(soNgayTon),
                         Double.valueOf(doi),
-                        danhGia
+                        danhGia,
+                        Integer.valueOf(slTang),
+                        Double.valueOf(HoaDon.lamTronTien(hoanThucTe[i]))
                     });
         }
 
@@ -355,6 +366,139 @@ public class BaoCao_DAO {
                         if (cmpDt != 0) return cmpDt;
                         return Integer.compare(
                                 ((Number) b[10]).intValue(), ((Number) a[10]).intValue());
+                    }
+                });
+        return kq;
+    }
+
+    /**
+     * Sản phẩm do chính nhân viên đang đăng nhập đã bán / xử lý trả trong kỳ [tu, den].
+     * Tuyệt đối KHÔNG trả về giá vốn hay lợi nhuận gộp.
+     * Mỗi phần tử Object[8]:
+     * [0: maSP, 1: tenSP, 2: loaiHang, 3: slBan, 4: slTang, 5: slTra, 6: hoanThucTe, 7: doanhThuHang].
+     */
+    public List<Object[]> sanPhamCaNhan(
+            LocalDate tu, LocalDate den, String loaiLoc, String hangLoc, TaiKhoan tk)
+            throws SQLException {
+        if (tu == null || den == null || den.isBefore(tu)) {
+            throw new SQLException("Khoảng ngày không hợp lệ.");
+        }
+        new TaiKhoan_DAO().kiemTraQuyen(tk, false);
+        String maNV = tk.getNhanVien().getMaNhanVien();
+        Connection con = ConnectDB.getConnection();
+
+        boolean tatCaLoai =
+                loaiLoc == null
+                        || loaiLoc.trim().isEmpty()
+                        || "Tất cả".equalsIgnoreCase(loaiLoc.trim());
+        boolean tatCaHang =
+                hangLoc == null
+                        || hangLoc.trim().isEmpty()
+                        || "Tất cả".equalsIgnoreCase(hangLoc.trim());
+
+        List<SanPham> tatCaSP = new SanPham_DAO().getAllSanPham();
+        int tongSP = tatCaSP.size();
+        double[] thuHang = new double[tongSP];
+        double[] traHang = new double[tongSP];
+        double[] hoanThucTe = new double[tongSP];
+        int[][] soLuong = new int[tongSP][3];
+
+        String sqlBan =
+                "SELECT h.MaHoaDon FROM dbo.HoaDon h JOIN dbo.PhanCongCa ca ON ca.MaPhanCong=h.MaPhanCong"
+                        + " WHERE h.TrangThaiThanhToan=N'Đã thanh toán' AND h.MaNhanVien=?"
+                        + " AND ca.Ngay BETWEEN ? AND ?";
+        List<String> dsMaHD = new ArrayList<>();
+        try (PreparedStatement stmt = con.prepareStatement(sqlBan)) {
+            stmt.setString(1, maNV);
+            stmt.setDate(2, java.sql.Date.valueOf(tu));
+            stmt.setDate(3, java.sql.Date.valueOf(den));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) dsMaHD.add(rs.getString(1));
+            }
+        }
+        for (int i = 0; i < dsMaHD.size(); i++) {
+            List<ChiTietHoaDon> ds = new ChiTietHoaDon_DAO().getTheoHoaDon(con, dsMaHD.get(i));
+            if (ds.isEmpty()) continue;
+            HoaDon hd = ds.get(0).getHoaDon();
+            for (int j = 0; j < ds.size(); j++) {
+                ChiTietHoaDon d = ds.get(j);
+                int idx = timViTriSanPham(tatCaSP, d.getSanPham().getMaSanPham());
+                if (idx < 0) continue;
+                soLuong[idx][d.isLaQuaTang() ? 1 : 0] += d.getSoLuong();
+            }
+            List<Object[]> phanBo = hd.phanBoTienThucTra(ds);
+            for (int j = 0; j < phanBo.size(); j++) {
+                Object[] dong = phanBo.get(j);
+                int idx = timViTriSanPham(tatCaSP, (String) dong[0]);
+                if (idx < 0) continue;
+                thuHang[idx] += ((Number) dong[1]).doubleValue() / (1 + hd.getThueSuatVAT());
+            }
+        }
+
+        String sqlTra =
+                "SELECT p.MaPhieuDoiTra FROM dbo.PhieuDoiTra p JOIN dbo.PhanCongCa ca ON ca.MaPhanCong=p.MaPhanCongHoanTien"
+                        + " WHERE p.TrangThai=N'Hoàn tất' AND p.ChoDoiSoatChi=0 AND ca.MaNhanVien=?"
+                        + " AND ca.Ngay BETWEEN ? AND ?";
+        List<String> dsMaPhieu = new ArrayList<>();
+        try (PreparedStatement stmt = con.prepareStatement(sqlTra)) {
+            stmt.setString(1, maNV);
+            stmt.setDate(2, java.sql.Date.valueOf(tu));
+            stmt.setDate(3, java.sql.Date.valueOf(den));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) dsMaPhieu.add(rs.getString(1));
+            }
+        }
+        ChiTietDoiTra_DAO traDAO = new ChiTietDoiTra_DAO();
+        for (int i = 0; i < dsMaPhieu.size(); i++) {
+            String maPhieu = dsMaPhieu.get(i);
+            List<ChiTietDoiTra> ds = traDAO.getTheoPhieu(con, maPhieu);
+            if (ds.isEmpty()) continue;
+            HoaDon hd = HoaDon_DAO.tim(con, ds.get(0).getChiTietHoaDon().getHoaDon().getMaHoaDon(), false);
+            for (int j = 0; j < ds.size(); j++) {
+                ChiTietDoiTra d = ds.get(j);
+                int idx = timViTriSanPham(tatCaSP, d.getChiTietHoaDon().getSanPham().getMaSanPham());
+                if (idx < 0) continue;
+                soLuong[idx][2] += d.getSoLuongTra();
+            }
+            List<Object[]> dsHoan = traDAO.getTienHoanTinhLai(con, maPhieu);
+            for (int j = 0; j < dsHoan.size(); j++) {
+                Object[] dong = dsHoan.get(j);
+                int idx = timViTriSanPham(tatCaSP, (String) dong[0]);
+                if (idx < 0) continue;
+                double tien = ((Number) dong[1]).doubleValue();
+                hoanThucTe[idx] += tien;
+                traHang[idx] += tien / (1 + hd.getThueSuatVAT());
+            }
+        }
+
+        List<Object[]> kq = new ArrayList<>();
+        for (int i = 0; i < tatCaSP.size(); i++) {
+            SanPham sp = tatCaSP.get(i);
+            if (!tatCaLoai && !loaiLoc.trim().equalsIgnoreCase(sp.getLoaiHang())) continue;
+            if (!tatCaHang && !hangLoc.trim().equalsIgnoreCase(sp.getThuongHieu())) continue;
+            int slBan = soLuong[i][0];
+            int slTang = soLuong[i][1];
+            int slTra = soLuong[i][2];
+            if (slBan == 0 && slTang == 0 && slTra == 0) continue;
+            double doanhThuThuan = HoaDon.lamTronTien(thuHang[i] - traHang[i]);
+            kq.add(
+                    new Object[] {
+                        sp.getMaSanPham(),
+                        sp.getTenSanPham(),
+                        sp.getLoaiHang(),
+                        Integer.valueOf(slBan),
+                        Integer.valueOf(slTang),
+                        Integer.valueOf(slTra),
+                        Double.valueOf(HoaDon.lamTronTien(hoanThucTe[i])),
+                        Double.valueOf(doanhThuThuan)
+                    });
+        }
+        kq.sort(
+                new Comparator<Object[]>() {
+                    @Override
+                    public int compare(Object[] a, Object[] b) {
+                        return Double.compare(
+                                ((Number) b[7]).doubleValue(), ((Number) a[7]).doubleValue());
                     }
                 });
         return kq;

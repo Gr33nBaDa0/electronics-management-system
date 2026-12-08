@@ -237,6 +237,16 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                         "Sắp xếp theo",
                         cboSapXep);
 
+        JButton btnThuGonLoc = GiaoDien.nut("Thu gọn bộ lọc");
+        btnThuGonLoc.addActionListener(
+                ev -> {
+                    boolean dangHien = luoiLoc.isVisible();
+                    luoiLoc.setVisible(!dangHien);
+                    btnThuGonLoc.setText(dangHien ? "Mở rộng bộ lọc" : "Thu gọn bộ lọc");
+                    revalidate();
+                    repaint();
+                });
+
         JPanel thanhTamGiaVaNut =
                 GiaoDien.dong(
                         GiaoDien.nhan("Giá từ:", 13, true, TEXT),
@@ -250,6 +260,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                         btnGiaTren15M,
                         btnLoc,
                         btnDatLai,
+                        btnThuGonLoc,
                         lblThongKeLoc);
 
         JPanel phanA =
@@ -897,11 +908,23 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
         return true;
     }
 
+    private boolean duTonQuaTuVan(ChuongTrinhKhuyenMai km, String maMua, int soLuongMua) {
+        if (!ChuongTrinhKhuyenMai.MUA_TANG.equals(km.getLoaiKhuyenMai())) return true;
+        for (int i = 0; i < tatCaSanPham.size(); i++) {
+            SanPham qua = tatCaSanPham.get(i);
+            if (qua.getMaSanPham().equalsIgnoreCase(km.getMaSanPhamTang())) {
+                return km.duTonQuaTang(
+                        qua, qua.getMaSanPham().equalsIgnoreCase(maMua) ? soLuongMua : 0);
+            }
+        }
+        return false;
+    }
+
     private List<ChuongTrinhKhuyenMai> layKhuyenMaiCuaSanPham(String maSP) {
         List<ChuongTrinhKhuyenMai> kq = new ArrayList<>();
         for (int i = 0; i < tatCaKhuyenMai.size(); i++) {
             ChuongTrinhKhuyenMai km = tatCaKhuyenMai.get(i);
-            if (km.apDungChoSanPham(maSP)) {
+            if (km.apDungChoSanPham(maSP) && duTonQuaTuVan(km, maSP, 1)) {
                 kq.add(km);
             }
         }
@@ -990,12 +1013,9 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
             } else {
                 lblSerialSan.setText("Serial sẵn (" + soSerialSan + " máy):");
             }
-            cboSerialTrongKho.addItem("-- Chọn khi vào POS --");
+            cboSerialTrongKho.addItem("-- Xem Serial trong kho --");
             for (int i = 0; i < soSerialSan; i++) {
                 cboSerialTrongKho.addItem(dsSr.get(i).getSoSerial());
-            }
-            if (soSerialSan > 0) {
-                cboSerialTrongKho.setSelectedIndex(1);
             }
             lblSerialSan.setVisible(true);
             cboSerialTrongKho.setVisible(true);
@@ -1092,7 +1112,8 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
 
             for (int i = 0; i < tatCaKhuyenMai.size(); i++) {
                 ChuongTrinhKhuyenMai km = tatCaKhuyenMai.get(i);
-                if (km.duDieuKienApDung(gioTam, homNay)) {
+                if (km.duDieuKienApDung(gioTam, homNay)
+                        && duTonQuaTuVan(km, spDangChon.getMaSanPham(), sl)) {
                     cboKMTuVan.addItem(km);
                     double loiIch =
                             ChuongTrinhKhuyenMai.MUA_TANG.equals(km.getLoaiKhuyenMai())
@@ -1489,11 +1510,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
         if (main == null) {
             return;
         }
-        String serialChon = null;
-        if (spDangChon.isQuanLySerial() && cboSerialTrongKho.getSelectedIndex() > 0) {
-            serialChon = String.valueOf(cboSerialTrongKho.getSelectedItem());
-        }
-        main.daySanPhamSangPOS(spDangChon, serialChon);
+        main.daySanPhamSangPOS(spDangChon, null);
     }
 
     public List<SanPham> getDanhSachSoSanh() {

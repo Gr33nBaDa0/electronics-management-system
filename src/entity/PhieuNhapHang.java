@@ -130,6 +130,19 @@ public class PhieuNhapHang {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof PhieuNhapHang)) return false;
+        PhieuNhapHang that = (PhieuNhapHang) o;
+        return java.util.Objects.equals(maPhieuNhap, that.maPhieuNhap);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(maPhieuNhap);
+    }
+
+    @Override
     public String toString() {
         return String.valueOf(maPhieuNhap);
     }

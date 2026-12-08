@@ -94,6 +94,26 @@ public class ChiTietPhieuNhapHang {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof ChiTietPhieuNhapHang)) return false;
+        ChiTietPhieuNhapHang that = (ChiTietPhieuNhapHang) o;
+        String maPNA = phieuNhapHang == null ? null : phieuNhapHang.getMaPhieuNhap();
+        String maPNB = that.phieuNhapHang == null ? null : that.phieuNhapHang.getMaPhieuNhap();
+        String maSPA = sanPham == null ? null : sanPham.getMaSanPham();
+        String maSPB = that.sanPham == null ? null : that.sanPham.getMaSanPham();
+        return java.util.Objects.equals(maPNA, maPNB)
+                && java.util.Objects.equals(maSPA, maSPB);
+    }
+
+    @Override
+    public int hashCode() {
+        String maPN = phieuNhapHang == null ? null : phieuNhapHang.getMaPhieuNhap();
+        String maSP = sanPham == null ? null : sanPham.getMaSanPham();
+        return java.util.Objects.hash(maPN, maSP);
+    }
+
+    @Override
     public String toString() {
         return String.valueOf(phieuNhapHang);
     }

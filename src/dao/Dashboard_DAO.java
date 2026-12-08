@@ -63,8 +63,10 @@ public class Dashboard_DAO {
         kq[6] =
                 dem(
                         con,
-                        "SELECT COUNT(*) FROM dbo.PhieuDoiTra WHERE TrangThai=N'Đã duyệt' AND (?=1"
-                                + " OR MaNhanVienLap=?)",
+                        "SELECT COUNT(*) FROM dbo.PhieuDoiTra p LEFT JOIN dbo.PhanCongCa ca"
+                                + " ON ca.MaPhanCong=p.MaPhanCongHoanTien"
+                                + " WHERE (p.TrangThai=N'Đã duyệt' OR p.ChoDoiSoatChi=1)"
+                                + " AND (?=1 OR CASE WHEN p.ChoDoiSoatChi=1 THEN ca.MaNhanVien ELSE p.MaNhanVienLap END=?)",
                         tatCa,
                         nv);
         String ton =
@@ -122,8 +124,8 @@ public class Dashboard_DAO {
                         + "JOIN dbo.NhanVien n ON n.MaNhanVien = p.MaNhanVien "
                         + "JOIN dbo.CaLamViec c ON c.MaCa = p.MaCa "
                         + "WHERE p.TrangThai = N'Đang mở' AND (? = 1 OR p.MaNhanVien = ?) "
-                        + "ORDER BY CASE WHEN p.MaQuay IS NULL OR LTRIM(RTRIM(p.MaQuay)) = '' "
-                        + "THEN 1 ELSE 0 END, p.MaQuay, p.Ngay, c.GioBatDau, p.MaPhanCong";
+                        + "AND NULLIF(LTRIM(RTRIM(p.MaQuay)), '') IS NOT NULL "
+                        + "ORDER BY p.MaQuay, p.Ngay, c.GioBatDau, p.MaPhanCong";
         try (PreparedStatement stmt = con.prepareStatement(sqlCa)) {
             stmt.setInt(1, locTatCa ? 1 : 0);
             stmt.setString(2, maNVLoc);
@@ -160,7 +162,7 @@ public class Dashboard_DAO {
                 "SELECT p.MaPhieuDoiTra FROM dbo.PhieuDoiTra p "
                         + "JOIN dbo.HoaDon h ON h.MaHoaDon = p.MaHoaDonGoc "
                         + "WHERE p.MaPhanCongHoanTien = ? "
-                        + "AND p.TrangThai = N'Hoàn tất' "
+                        + "AND p.TrangThai = N'Hoàn tất' AND p.ChoDoiSoatChi=0 "
                         + "AND h.HinhThucThanhToan = N'Tiền mặt'";
 
         for (Object[] ca : caMo) {
@@ -274,8 +276,10 @@ public class Dashboard_DAO {
         kq[6] =
                 dem(
                         con,
-                        "SELECT COUNT(*) FROM dbo.PhieuDoiTra WHERE TrangThai=N'Đã duyệt' AND (?=1"
-                                + " OR MaNhanVienLap=?)",
+                        "SELECT COUNT(*) FROM dbo.PhieuDoiTra p LEFT JOIN dbo.PhanCongCa ca"
+                                + " ON ca.MaPhanCong=p.MaPhanCongHoanTien"
+                                + " WHERE (p.TrangThai=N'Đã duyệt' OR p.ChoDoiSoatChi=1)"
+                                + " AND (?=1 OR CASE WHEN p.ChoDoiSoatChi=1 THEN ca.MaNhanVien ELSE p.MaNhanVienLap END=?)",
                         tatCa,
                         nv);
 
@@ -351,11 +355,12 @@ public class Dashboard_DAO {
                         + "COALESCE((SELECT SUM(d.SoLuong) "
                         + "          FROM dbo.ChiTietHoaDon d "
                         + "          JOIN dbo.HoaDon h ON h.MaHoaDon = d.MaHoaDon "
+                        + "          JOIN dbo.PhanCongCa ca ON ca.MaPhanCong=h.MaPhanCong "
                         + "          WHERE d.MaSanPham = s.MaSanPham "
                         + "            AND d.LaQuaTang = 0 "
                         + "            AND h.TrangThaiThanhToan = N'Đã thanh toán' "
-                        + "            AND CAST(h.NgayLap AS DATE) >= ? "
-                        + "            AND CAST(h.NgayLap AS DATE) <= ?), 0) AS SLBanTrongKy "
+                        + "            AND ca.Ngay >= ? "
+                        + "            AND ca.Ngay <= ?), 0) AS SLBanTrongKy "
                         + "FROM dbo.SanPham s "
                         + "WHERE s.TrangThai = N'Đang bán' "
                         + "  AND (? = 1 OR s.LoaiHang = ?) "
@@ -564,12 +569,13 @@ public class Dashboard_DAO {
                 if (!tatCaHang && !hangLoc.equalsIgnoreCase(hang)) {
                     continue;
                 }
-                if ("TON_LAU".equals(cheDo) && soLuongTon <= 0) {
+                if ("TON_LAU".equals(cheDo) && !"Tồn đọng chậm luân chuyển".equals(r[8])) {
                     continue;
                 }
                 if ("SAP_HET".equals(cheDo) && soLuongTon > NGUONG_TON_THAP) {
                     continue;
                 }
+                if ("BAN_CHAY".equals(cheDo) && ((Number) r[5]).intValue() == 0) continue;
                 ds.add(r);
             }
         }
@@ -782,10 +788,14 @@ public class Dashboard_DAO {
                 "SELECT N'Hóa đơn',MaHoaDon,NgayLap,TrangThaiThanhToan FROM dbo.HoaDon"
                         + " WHERE MaNhanVien=? AND TrangThaiThanhToan=N'Chưa thanh toán'"
                         + " UNION ALL SELECT N'Đổi trả',MaPhieuDoiTra,NgayLap,TrangThai FROM dbo.PhieuDoiTra"
-                        + " WHERE MaNhanVienLap=? AND TrangThai=N'Đã duyệt' ORDER BY 3";
+                        + " WHERE MaNhanVienLap=? AND TrangThai=N'Đã duyệt'"
+                        + " UNION ALL SELECT N'Đổi trả',p.MaPhieuDoiTra,p.NgayLap,N'Chờ đối soát chi'"
+                        + " FROM dbo.PhieuDoiTra p JOIN dbo.PhanCongCa ca ON ca.MaPhanCong=p.MaPhanCongHoanTien"
+                        + " WHERE ca.MaNhanVien=? AND p.ChoDoiSoatChi=1 ORDER BY 3";
         try (PreparedStatement stmt = con.prepareStatement(sql)) {
             stmt.setString(1, tk.getNhanVien().getMaNhanVien());
             stmt.setString(2, tk.getNhanVien().getMaNhanVien());
+            stmt.setString(3, tk.getNhanVien().getMaNhanVien());
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next())
                     ds.add(

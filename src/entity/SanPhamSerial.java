@@ -84,6 +84,19 @@ public class SanPhamSerial {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof SanPhamSerial)) return false;
+        SanPhamSerial that = (SanPhamSerial) o;
+        return java.util.Objects.equals(soSerial, that.soSerial);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(soSerial);
+    }
+
+    @Override
     public String toString() {
         return soSerial == null ? "" : soSerial;
     }

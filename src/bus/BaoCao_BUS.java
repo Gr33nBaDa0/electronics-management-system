@@ -21,6 +21,23 @@ public class BaoCao_BUS {
         return dao.doanhThu(tu, den, tk);
     }
 
+    public List<Object[]> doanhThuCaNhan(LocalDate tu, LocalDate den, TaiKhoan tk)
+            throws SQLException {
+        if (tu == null || den == null || den.isBefore(tu)) {
+            throw new SQLException("Khoảng thời gian báo cáo doanh thu cá nhân không hợp lệ.");
+        }
+        return dao.doanhThuCaNhan(tu, den, tk);
+    }
+
+    public List<Object[]> sanPhamCaNhan(
+            LocalDate tu, LocalDate den, String loaiLoc, String hangLoc, TaiKhoan tk)
+            throws SQLException {
+        if (tu == null || den == null || den.isBefore(tu)) {
+            throw new SQLException("Khoảng thời gian báo cáo sản phẩm cá nhân không hợp lệ.");
+        }
+        return dao.sanPhamCaNhan(tu, den, loaiLoc, hangLoc, tk);
+    }
+
     public List<Object[]> sanPham(LocalDate tu, LocalDate den, TaiKhoan tk) throws SQLException {
         if (tu == null || den == null || den.isBefore(tu)) {
             throw new SQLException("Khoảng thời gian báo cáo sản phẩm không hợp lệ.");

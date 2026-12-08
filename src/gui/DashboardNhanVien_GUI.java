@@ -149,7 +149,7 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
         chiSo.add(GiaoDien.soLieu("Doanh thu kỳ chọn", thu, "Thu bán hàng của bạn (TM + QR)"));
         chiSo.add(GiaoDien.soLieu("Hóa đơn đã thu", don, "Đơn đã thanh toán theo kỳ"));
         chiSo.add(GiaoDien.soLieu("Đơn nháp chờ thu", cho, "Đơn chưa thanh toán do bạn lập"));
-        chiSo.add(GiaoDien.soLieu("Đổi trả chờ hoàn", tra, "Phiếu của bạn đã được QL duyệt"));
+        chiSo.add(GiaoDien.soLieu("Đổi trả chờ hoàn", tra, "Phiếu đã duyệt hoặc chờ bạn đối soát chi"));
 
         // Thanh quy trình 4 bước của nhân viên
         JPanel dongCaVaViec = new JPanel(new BorderLayout(10, 0));
@@ -183,7 +183,7 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab(
-                "Top SP bán chạy",
+                "Bán chạy của tôi trong kỳ",
                 GiaoDien.the(
                         null,
                         GiaoDien.cuon(tableBanChay),
@@ -309,7 +309,10 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
             List<Object[]> viec = bus.congViecCuaToi(tk);
             List<Object[]> ca = bus.lichCuaToi(tk);
             List<Object[]> sp = bus.sanPhamCanXem(tk);
-            topBanChay = new HoaDon_BUS().topSanPhamBanChay(10);
+            topBanChay = luaChonKy == 0 && phanCongDangMo == null ? java.util.Collections.emptyList()
+                    : new HoaDon_BUS().topSanPhamBanChay(10, luaChonKy == 2 ? homNay.minusDays(6) : homNay,
+                            homNay, tk.getNhanVien().getMaNhanVien(),
+                            luaChonKy == 0 ? phanCongDangMo.getMaPhanCong() : null);
 
             congViec = viec;
             lich = ca;
