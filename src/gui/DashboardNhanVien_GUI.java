@@ -230,6 +230,33 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
         taiDuLieu();
     }
 
+    private double[] tinhDoanhThuCaDangMo(String maPhanCong) throws Exception {
+        if (maPhanCong == null || maPhanCong.trim().isEmpty()) {
+            return new double[] {0.0, 0.0};
+        }
+        HoaDon_BUS hdBus = new HoaDon_BUS();
+        ChiTietHoaDon_BUS ctBus = new ChiTietHoaDon_BUS();
+        List<HoaDon> dsHD =
+                hdBus.timKiem(
+                        "",
+                        LocalDate.now().minusDays(7),
+                        LocalDate.now().plusDays(1),
+                        "Đã thanh toán",
+                        "");
+        double tongThuCa = 0.0;
+        int soDonCa = 0;
+        for (int i = 0; i < dsHD.size(); i++) {
+            HoaDon h = dsHD.get(i);
+            if (h.getPhanCongCa() != null
+                    && maPhanCong.equals(h.getPhanCongCa().getMaPhanCong())) {
+                List<ChiTietHoaDon> ct = ctBus.getTheoHoaDon(h.getMaHoaDon());
+                tongThuCa = HoaDon.lamTronTien(tongThuCa + h.getTongThanhToan(ct));
+                soDonCa++;
+            }
+        }
+        return new double[] {tongThuCa, (double) soDonCa};
+    }
+
     public void taiDuLieu() {
         try {
             String maNV = tk.getNhanVien().getMaNhanVien();

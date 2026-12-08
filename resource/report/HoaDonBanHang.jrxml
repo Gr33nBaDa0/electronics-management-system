@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="HoaDonBanHang" pageWidth="595" pageHeight="842" columnWidth="535"
+              leftMargin="30" rightMargin="30" topMargin="26" bottomMargin="26">
+    <field name="cuaHang" class="java.lang.String"/>
+    <field name="diaChiSDT" class="java.lang.String"/>
+    <field name="maHoaDon" class="java.lang.String"/>
+    <field name="ngayLap" class="java.lang.String"/>
+    <field name="khachHang" class="java.lang.String"/>
+    <field name="nhanVien" class="java.lang.String"/>
+    <field name="thanhToan" class="java.lang.String"/>
+    <field name="trangThai" class="java.lang.String"/>
+    <field name="khuyenMai" class="java.lang.String"/>
+    <field name="stt" class="java.lang.String"/>
+    <field name="tenSanPham" class="java.lang.String"/>
+    <field name="soLuong" class="java.lang.String"/>
+    <field name="donGia" class="java.lang.String"/>
+    <field name="thanhTien" class="java.lang.String"/>
+    <field name="tongTienHang" class="java.lang.String"/>
+    <field name="nhanKhuyenMai" class="java.lang.String"/>
+    <field name="giamKhuyenMai" class="java.lang.String"/>
+    <field name="diemSuDung" class="java.lang.String"/>
+    <field name="truocVAT" class="java.lang.String"/>
+    <field name="vat" class="java.lang.String"/>
+    <field name="tongThanhToan" class="java.lang.String"/>
+    <field name="anhQR" class="java.awt.Image"/>
+
+    <title>
+        <band height="178" splitType="Stretch">
+            <textField>
+                <reportElement x="0" y="0" width="535" height="28" forecolor="#1B5E20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="20" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{cuaHang}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="28" width="535" height="16" forecolor="#374151"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{diaChiSDT}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement x="0" y="48" width="535" height="24" forecolor="#111827"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="15" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <text><![CDATA[HÓA ĐƠN BÁN HÀNG KIÊM PHIẾU BẢO HÀNH]]></text>
+            </staticText>
+            <line>
+                <reportElement x="0" y="76" width="535" height="1" forecolor="#CBD5E1"/>
+            </line>
+            <textField>
+                <reportElement x="0" y="82" width="275" height="18"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Mã HĐ: " + $F{maHoaDon}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="275" y="82" width="260" height="18"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Ngày lập: " + $F{ngayLap}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="101" width="535" height="18"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Khách hàng: " + $F{khachHang}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="120" width="275" height="18"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Thu ngân: " + $F{nhanVien}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="275" y="120" width="260" height="18"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Thanh toán: " + $F{thanhToan} + " (" + $F{trangThai} + ")"]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="139" width="535" height="18" forecolor="#1B5E20"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Khuyến mãi áp dụng: " + $F{khuyenMai}]]></textFieldExpression>
+            </textField>
+            <line>
+                <reportElement x="0" y="164" width="535" height="1" forecolor="#94A3B8"/>
+            </line>
+        </band>
+    </title>
+
+    <columnHeader>
+        <band height="26" splitType="Stretch">
+            <staticText>
+                <reportElement mode="Opaque" x="0" y="0" width="35" height="26" backcolor="#E5EFE8" forecolor="#144618"/>
+                <box><pen lineWidth="0.5" lineColor="#94A3B8"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <text><![CDATA[STT]]></text>
+            </staticText>
+            <staticText>
+                <reportElement mode="Opaque" x="35" y="0" width="255" height="26" backcolor="#E5EFE8" forecolor="#144618"/>
+                <box leftPadding="6"><pen lineWidth="0.5" lineColor="#94A3B8"/></box>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <text><![CDATA[Sản phẩm & Serial/IMEI]]></text>
+            </staticText>
+            <staticText>
+                <reportElement mode="Opaque" x="290" y="0" width="45" height="26" backcolor="#E5EFE8" forecolor="#144618"/>
+                <box><pen lineWidth="0.5" lineColor="#94A3B8"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <text><![CDATA[SL]]></text>
+            </staticText>
+            <staticText>
+                <reportElement mode="Opaque" x="335" y="0" width="95" height="26" backcolor="#E5EFE8" forecolor="#144618"/>
+                <box rightPadding="6"><pen lineWidth="0.5" lineColor="#94A3B8"/></box>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <text><![CDATA[Đơn giá]]></text>
+            </staticText>
+            <staticText>
+                <reportElement mode="Opaque" x="430" y="0" width="105" height="26" backcolor="#E5EFE8" forecolor="#144618"/>
+                <box rightPadding="6"><pen lineWidth="0.5" lineColor="#94A3B8"/></box>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <text><![CDATA[Thành tiền]]></text>
+            </staticText>
+        </band>
+    </columnHeader>
+
+    <detail>
+        <band height="28" splitType="Prevent">
+            <textField textAdjust="StretchHeight">
+                <reportElement stretchType="RelativeToBandHeight" x="0" y="0" width="35" height="28"/>
+                <box topPadding="5" bottomPadding="5"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Top">
+                    <font fontName="Arial" size="9" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{stt}]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="StretchHeight">
+                <reportElement stretchType="RelativeToBandHeight" x="35" y="0" width="255" height="28"/>
+                <box topPadding="5" leftPadding="6" bottomPadding="5" rightPadding="4"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement verticalAlignment="Top">
+                    <font fontName="Arial" size="9" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{tenSanPham}]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="StretchHeight">
+                <reportElement stretchType="RelativeToBandHeight" x="290" y="0" width="45" height="28"/>
+                <box topPadding="5" bottomPadding="5"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Top">
+                    <font fontName="Arial" size="9" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{soLuong}]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="StretchHeight">
+                <reportElement stretchType="RelativeToBandHeight" x="335" y="0" width="95" height="28"/>
+                <box topPadding="5" bottomPadding="5" rightPadding="6"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement textAlignment="Right" verticalAlignment="Top">
+                    <font fontName="Arial" size="9" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{donGia}]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="StretchHeight">
+                <reportElement stretchType="RelativeToBandHeight" x="430" y="0" width="105" height="28"/>
+                <box topPadding="5" bottomPadding="5" rightPadding="6"><pen lineWidth="0.5" lineColor="#CBD5E1"/></box>
+                <textElement textAlignment="Right" verticalAlignment="Top">
+                    <font fontName="Arial" size="9" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{thanhTien}]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+
+    <summary>
+        <band height="224" splitType="Prevent">
+            <image scaleImage="RetainShape" hAlign="Center" vAlign="Middle" onErrorType="Blank">
+                <reportElement x="10" y="14" width="145" height="145">
+                    <printWhenExpression><![CDATA[$F{anhQR} != null]]></printWhenExpression>
+                </reportElement>
+                <imageExpression><![CDATA[$F{anhQR}]]></imageExpression>
+            </image>
+            <textField>
+                <reportElement x="180" y="12" width="355" height="18"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Tổng tiền hàng: " + $F{tongTienHang}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="180" y="31" width="355" height="18" forecolor="#15803D"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{nhanKhuyenMai} + $F{giamKhuyenMai}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="180" y="50" width="355" height="18"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{diemSuDung}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="180" y="69" width="355" height="18"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Tổng trước VAT: " + $F{truocVAT}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="180" y="88" width="355" height="18"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="Arial" size="10" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{vat}]]></textFieldExpression>
+            </textField>
+            <line>
+                <reportElement x="220" y="110" width="315" height="1" forecolor="#1B5E20"/>
+            </line>
+            <textField>
+                <reportElement x="180" y="116" width="355" height="28" forecolor="#1B5E20"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="Arial" size="15" isBold="true" pdfFontName="C:/Windows/Fonts/arialbd.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["THÀNH TIỀN: " + $F{tongThanhToan}]]></textFieldExpression>
+            </textField>
+            <line>
+                <reportElement x="0" y="175" width="535" height="1" forecolor="#CBD5E1"/>
+            </line>
+            <staticText>
+                <reportElement x="0" y="182" width="535" height="20" forecolor="#374151"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="11" isItalic="true" pdfFontName="C:/Windows/Fonts/ariali.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <text><![CDATA[Cảm ơn Quý khách đã mua sắm tại Siêu thị Điện máy GreenSmart! Hẹn gặp lại!]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="0" y="202" width="535" height="16" forecolor="#6B7280"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Arial" size="8" pdfFontName="C:/Windows/Fonts/arial.ttf" pdfEncoding="Identity-H" isPdfEmbedded="true"/>
+                </textElement>
+                <text><![CDATA[Đổi trả trong 07 ngày kèm phiếu thanh toán  •  Bảo hành điện tử chính hãng theo số IMEI/Serial in trên hóa đơn]]></text>
+            </staticText>
+        </band>
+    </summary>
+</jasperReport>

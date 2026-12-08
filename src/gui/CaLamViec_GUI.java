@@ -1,8 +1,6 @@
 package gui;
 
-import connectDB.ConnectDB;
-
-import dao.CaLamViec_DAO;
+import bus.CaLamViec_BUS;
 
 import entity.CaLamViec;
 import entity.TaiKhoan;
@@ -72,13 +70,9 @@ public class CaLamViec_GUI extends JPanel implements ActionListener {
                         "Thông tin ca",
                         GiaoDien.cuonForm(form),
                         taoDong(btnMoi, btnLuu, btnXoa, btnTai));
-        JPanel phai =
-                GiaoDien.the(
-                        "Các ca làm việc",
-                        GiaoDien.cuon(table),
-                        GiaoDien.ghiChu(
-                                "Ca đã có phân công giữ nguyên giờ. Tạo ca mới khi cần đổi khung"
-                                        + " giờ."));
+        btnLuu.setToolTipText(
+                "Ca đã có phân công giữ nguyên giờ. Tạo ca mới khi cần đổi khung giờ.");
+        JPanel phai = GiaoDien.the("Các ca làm việc", GiaoDien.cuon(table), null);
         trai.setMinimumSize(new Dimension(340, 180));
         phai.setMinimumSize(new Dimension(400, 180));
         add(
@@ -89,29 +83,28 @@ public class CaLamViec_GUI extends JPanel implements ActionListener {
         table.getSelectionModel()
                 .addListSelectionListener(
                         e -> {
-                            int i = table.getSelectedRow();
-                            if (i >= 0 && i < ds.size()) {
-                                CaLamViec c = ds.get(i);
-                                ma.setText(c.getMaCa());
-                                ma.setEditable(false);
-                                ten.setText(c.getTenCa());
-                                batDau.setText(c.getGioBatDau().toString());
-                                ketThuc.setText(c.getGioKetThuc().toString());
-                                them = false;
+                            int viewRow = table.getSelectedRow();
+                            if (viewRow >= 0) {
+                                int i = table.convertRowIndexToModel(viewRow);
+                                if (i >= 0 && i < ds.size()) {
+                                    CaLamViec c = ds.get(i);
+                                    ma.setText(c.getMaCa());
+                                    ma.setEditable(false);
+                                    ten.setText(c.getTenCa());
+                                    batDau.setText(c.getGioBatDau().toString());
+                                    ketThuc.setText(c.getGioKetThuc().toString());
+                                    them = false;
+                                }
                             }
                         });
         ganPhimTat();
         loadDataToTable();
     }
 
-    private void loadDataToTable() {
+    public void loadDataToTable() {
         model.setRowCount(0);
         try {
-            if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-                ConnectDB.getInstance().connect();
-            }
-
-            List<CaLamViec> list = new CaLamViec_DAO().getAllCaLamViec();
+            List<CaLamViec> list = new CaLamViec_BUS().getAllCaLamViec();
             ds = list;
             for (CaLamViec c : list)
                 model.addRow(
@@ -153,15 +146,15 @@ public class CaLamViec_GUI extends JPanel implements ActionListener {
                                 LocalTime.parse(batDau.getText().trim()),
                                 LocalTime.parse(ketThuc.getText().trim()));
                 if (them) {
-                    new CaLamViec_DAO().insertCaLamViec(c, tk);
+                    new CaLamViec_BUS().insertCaLamViec(c, tk);
                 } else {
-                    new CaLamViec_DAO().updateCaLamViec(c, tk);
+                    new CaLamViec_BUS().updateCaLamViec(c, tk);
                 }
                 loadDataToTable();
             } else if (o.equals(btnXoa)) {
                 if (them) throw new IllegalArgumentException("Chọn ca.");
                 if (xacNhan(this, "Xóa ca chưa có phân công?")) {
-                    new CaLamViec_DAO().deleteCaLamViec(ma.getText(), tk);
+                    new CaLamViec_BUS().deleteCaLamViec(ma.getText(), tk);
                     loadDataToTable();
                 }
             }
@@ -208,10 +201,6 @@ public class CaLamViec_GUI extends JPanel implements ActionListener {
     private void kiemTraRong(String s, String ten) {
         if (s == null || s.trim().isEmpty())
             throw new IllegalArgumentException("Vui lòng nhập " + ten);
-    }
-
-    private JLabel taoTieuDe(String t) {
-        return GiaoDien.tieuDe(t);
     }
 
     private boolean xacNhan(Component c, String s) {

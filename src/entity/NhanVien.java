@@ -135,6 +135,19 @@ public class NhanVien {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof NhanVien)) return false;
+        NhanVien that = (NhanVien) o;
+        return java.util.Objects.equals(maNhanVien, that.maNhanVien);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(maNhanVien);
+    }
+
+    @Override
     public String toString() {
         return String.valueOf(hoTen);
     }

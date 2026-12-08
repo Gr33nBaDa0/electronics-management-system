@@ -5,6 +5,7 @@ public class TaiKhoan {
     private String quyen;
     private String matKhau;
     private NhanVien nhanVien;
+    private boolean lanDauDangNhap;
 
     public TaiKhoan() {}
 
@@ -13,10 +14,20 @@ public class TaiKhoan {
     }
 
     public TaiKhoan(String tenDangNhap, String quyen, String matKhau, NhanVien nhanVien) {
+        this(tenDangNhap, quyen, matKhau, nhanVien, false);
+    }
+
+    public TaiKhoan(
+            String tenDangNhap,
+            String quyen,
+            String matKhau,
+            NhanVien nhanVien,
+            boolean lanDauDangNhap) {
         this.tenDangNhap = tenDangNhap;
         this.quyen = quyen;
         this.matKhau = matKhau;
         this.nhanVien = nhanVien;
+        this.lanDauDangNhap = lanDauDangNhap;
     }
 
     public String getTenDangNhap() {
@@ -51,6 +62,16 @@ public class TaiKhoan {
         this.nhanVien = nhanVien;
     }
 
+    public boolean isLanDauDangNhap() {
+        return lanDauDangNhap;
+    }
+
+    public void setLanDauDangNhap(boolean lanDauDangNhap) {
+        this.lanDauDangNhap = lanDauDangNhap;
+    }
+
+    // Giữ equals/hashCode theo danh tính đối tượng mặc định để phiên đăng nhập (WeakHashMap)
+    // trong TaiKhoan_DAO gắn chặt với đúng thể hiện TaiKhoan đã xác thực, tránh bị GC thu hồi nhầm khi đăng nhập lại.
     @Override
     public String toString() {
         return String.valueOf(tenDangNhap);

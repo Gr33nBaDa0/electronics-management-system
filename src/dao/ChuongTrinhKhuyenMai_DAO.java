@@ -480,6 +480,79 @@ public class ChuongTrinhKhuyenMai_DAO {
         return true;
     }
 
+    public boolean suaChuongTrinhKhuyenMai(ChuongTrinhKhuyenMai x, TaiKhoan tk)
+            throws SQLException {
+        return updateChuongTrinhKhuyenMai(x, tk);
+    }
+
+    public boolean updateChuongTrinhKhuyenMai(ChuongTrinhKhuyenMai x, TaiKhoan tk)
+            throws SQLException {
+        Connection con = ConnectDB.getConnection();
+        boolean tuDongCommitCu = con.getAutoCommit();
+        int mucCoLapCu = con.getTransactionIsolation();
+        con.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+        con.setAutoCommit(false);
+        try {
+            new TaiKhoan_DAO().kiemTraQuyen(tk, true);
+            kiemTraHopLeChuongTrinh(con, x);
+            ChuongTrinhKhuyenMai cu = tim(con, x.getMaKhuyenMai());
+            if (cu == null) {
+                throw new SQLException("Không tìm thấy chương trình khuyến mãi để sửa.");
+            }
+            boolean doiQuyTacCotLoi =
+                    !soSanhBangChuoi(cu.getLoaiKhuyenMai(), x.getLoaiKhuyenMai())
+                            || Double.compare(cu.getGiaTriGiam(), x.getGiaTriGiam()) != 0
+                            || !soSanhBangChuoi(cu.getMaSanPhamTang(), x.getMaSanPhamTang())
+                            || cu.getSoLuongTang() != x.getSoLuongTang();
+            if (doiQuyTacCotLoi && demHoaDonSuDung(con, x.getMaKhuyenMai(), true) > 0) {
+                throw new SQLException(
+                        "Khuyến mãi đã áp dụng trong hóa đơn. Hãy tạo chương trình mới nếu muốn đổi loại hoặc mức ưu đãi.");
+            }
+            String sql =
+                    "UPDATE dbo.ChuongTrinhKhuyenMai SET "
+                            + "TenChuongTrinh=?, GiaTriGiam=?, NgayBatDau=?, NgayKetThuc=?, "
+                            + "TrangThai=?, MucTieu=?, LoaiKhuyenMai=?, DonToiThieu=?, GiamToiDa=?, "
+                            + "MaSanPhamTang=?, SoLuongTang=? "
+                            + "WHERE MaKhuyenMai=?";
+            int ketQua;
+            try (PreparedStatement stmt = con.prepareStatement(sql)) {
+                stmt.setString(1, x.getTenChuongTrinh().trim());
+                stmt.setDouble(2, x.getGiaTriGiam());
+                stmt.setDate(3, Date.valueOf(x.getNgayBatDau()));
+                stmt.setDate(4, Date.valueOf(x.getNgayKetThuc()));
+                stmt.setString(5, x.getTrangThai());
+                stmt.setString(6, x.getMucTieu());
+                stmt.setString(7, x.getLoaiKhuyenMai());
+                stmt.setDouble(8, x.getDonToiThieu());
+                if (x.getGiamToiDa() == null) {
+                    stmt.setNull(9, Types.FLOAT);
+                } else {
+                    stmt.setDouble(9, x.getGiamToiDa().doubleValue());
+                }
+                if (x.getMaSanPhamTang() == null) {
+                    stmt.setNull(10, Types.VARCHAR);
+                } else {
+                    stmt.setString(10, x.getMaSanPhamTang());
+                }
+                stmt.setInt(11, x.getSoLuongTang());
+                stmt.setString(12, x.getMaKhuyenMai());
+                ketQua = stmt.executeUpdate();
+            }
+            if (ketQua != 1) {
+                throw new SQLException("Không tìm thấy dữ liệu để sửa.");
+            }
+            ghiKhuyenMaiSanPham(con, x.getMaKhuyenMai(), x.getDsMaSanPham());
+            con.commit();
+        } catch (SQLException | RuntimeException e) {
+            con.rollback();
+            throw e;
+        } finally {
+            con.setAutoCommit(tuDongCommitCu);
+            con.setTransactionIsolation(mucCoLapCu);
+        }
+        return true;
+    }
+
     public boolean deleteChuongTrinhKhuyenMai(String ma, TaiKhoan tk) throws SQLException {
         Connection con = ConnectDB.getConnection();
         boolean tuDongCommitCu = con.getAutoCommit();

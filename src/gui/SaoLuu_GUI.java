@@ -1,7 +1,7 @@
 package gui;
 
-import dao.SaoLuu_DAO;
-import dao.TaiKhoan_DAO;
+import bus.SaoLuu_BUS;
+import bus.TaiKhoan_BUS;
 
 import entity.TaiKhoan;
 
@@ -95,7 +95,7 @@ public class SaoLuu_GUI extends JPanel implements ActionListener {
         try {
             Object o = e.getSource();
             if (o.equals(btnSave)) {
-                new TaiKhoan_DAO().kiemTraQuyen(tk, true);
+                new TaiKhoan_BUS().kiemTraQuyen(tk, true);
                 int n = Integer.parseInt(minutes.getText());
                 if (n < 0 || n > 10080)
                     throw new IllegalArgumentException("Chu kỳ từ 0 đến 10080 phút.");
@@ -125,12 +125,12 @@ public class SaoLuu_GUI extends JPanel implements ActionListener {
                         this, "Đã lưu cấu hình riêng máy. Đăng nhập lại để áp dụng lịch backup.");
             } else if (o.equals(btnBackup)) {
                 if (xacNhan(this, "Sao lưu database đang kết nối tới đường dẫn đã nhập?")) {
-                    new SaoLuu_DAO().saoLuu(path.getText().trim(), tk);
+                    new SaoLuu_BUS().saoLuu(path.getText().trim(), tk);
                     JOptionPane.showMessageDialog(
                             this, "Sao lưu và RESTORE VERIFYONLY thành công.");
                 }
             } else if (o.equals(btnVerify)) {
-                new SaoLuu_DAO().kiemTra(path.getText().trim(), tk);
+                new SaoLuu_BUS().kiemTra(path.getText().trim(), tk);
                 JOptionPane.showMessageDialog(this, "SQL Server xác nhận bản backup đọc được.");
             }
         } catch (java.sql.SQLException ex) {

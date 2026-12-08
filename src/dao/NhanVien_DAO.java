@@ -94,6 +94,9 @@ public class NhanVien_DAO {
             if (x.getNgayBatDauLV() == null || x.getNgayBatDauLV().isAfter(LocalDate.now())) {
                 throw new SQLException("Ngày bắt đầu làm việc không hợp lệ.");
             }
+            if (!"Quản lý".equals(x.getVaiTro()) && !"Bán hàng".equals(x.getVaiTro())) {
+                throw new SQLException("Vai trò nhân viên không hợp lệ.");
+            }
             String quyen = "Quản lý".equals(x.getVaiTro()) ? "ADMIN" : "BAN_HANG";
             String sql =
                     "INSERT INTO"
@@ -113,23 +116,13 @@ public class NhanVien_DAO {
                 stmt.setDate(11, java.sql.Date.valueOf(x.getNgayBatDauLV()));
                 stmt.executeUpdate();
             }
-            String sql2 =
-                    "INSERT INTO dbo.TaiKhoan(TenDangNhap,Quyen,MatKhau,MaNhanVien)"
-                            + " VALUES(?,?,?,?)";
-            try (PreparedStatement stmt3 = con.prepareStatement(sql2)) {
-                stmt3.setString(1, taiKhoan.getTenDangNhap());
-                stmt3.setString(2, quyen);
-                stmt3.setString(3, taiKhoan.getMatKhau());
-                stmt3.setString(4, x.getMaNhanVien());
-                stmt3.executeUpdate();
-            }
+            new TaiKhoan_DAO().insertTaiKhoan(con, taiKhoan, quyen, x.getMaNhanVien());
             con.commit();
         } catch (SQLException | RuntimeException e) {
-            con.rollback();
+            ConnectDB.rollbackAnToan(con, e);
             throw e;
         } finally {
-            con.setAutoCommit(tuDongCommitCu);
-            con.setTransactionIsolation(mucCoLapCu);
+            ConnectDB.khoiPhucKetNoi(con, tuDongCommitCu, mucCoLapCu);
         }
         return true;
     }
@@ -161,11 +154,10 @@ public class NhanVien_DAO {
             }
             con.commit();
         } catch (SQLException | RuntimeException e) {
-            con.rollback();
+            ConnectDB.rollbackAnToan(con, e);
             throw e;
         } finally {
-            con.setAutoCommit(tuDongCommitCu);
-            con.setTransactionIsolation(mucCoLapCu);
+            ConnectDB.khoiPhucKetNoi(con, tuDongCommitCu, mucCoLapCu);
         }
         return true;
     }
@@ -184,6 +176,9 @@ public class NhanVien_DAO {
             }
             if (x.getNgayBatDauLV() == null || x.getNgayBatDauLV().isAfter(LocalDate.now())) {
                 throw new SQLException("Ngày bắt đầu làm việc không hợp lệ.");
+            }
+            if (!"Quản lý".equals(x.getVaiTro()) && !"Bán hàng".equals(x.getVaiTro())) {
+                throw new SQLException("Vai trò nhân viên không hợp lệ.");
             }
             String quyen = "Quản lý".equals(x.getVaiTro()) ? "ADMIN" : "BAN_HANG";
             if (x.getMaNhanVien().equals(nguoiDung.getNhanVien().getMaNhanVien())) {
@@ -225,11 +220,10 @@ public class NhanVien_DAO {
             }
             con.commit();
         } catch (SQLException | RuntimeException e) {
-            con.rollback();
+            ConnectDB.rollbackAnToan(con, e);
             throw e;
         } finally {
-            con.setAutoCommit(tuDongCommitCu);
-            con.setTransactionIsolation(mucCoLapCu);
+            ConnectDB.khoiPhucKetNoi(con, tuDongCommitCu, mucCoLapCu);
         }
         return true;
     }
