@@ -1,84 +1,90 @@
 package entity;
 
-import java.util.Objects;
-
 public class TaiKhoan {
     private String tenDangNhap;
     private String quyen;
     private String matKhau;
     private NhanVien nhanVien;
+    private boolean lanDauDangNhap;
 
     public TaiKhoan() {}
+
     public TaiKhoan(String tenDangNhap) {
-		this.tenDangNhap = tenDangNhap;
-	}
-	public TaiKhoan(String tenDangNhap, String quyen, String matKhau, NhanVien nhanVien) {
-		this.tenDangNhap = tenDangNhap;
+        this.tenDangNhap = tenDangNhap;
+    }
+
+    public TaiKhoan(String tenDangNhap, String quyen, String matKhau, NhanVien nhanVien) {
+        this(tenDangNhap, quyen, matKhau, nhanVien, false);
+    }
+
+    public TaiKhoan(
+            String tenDangNhap,
+            String quyen,
+            String matKhau,
+            NhanVien nhanVien,
+            boolean lanDauDangNhap) {
+        this.tenDangNhap = tenDangNhap;
         this.quyen = quyen;
         this.matKhau = matKhau;
         this.nhanVien = nhanVien;
+        this.lanDauDangNhap = lanDauDangNhap;
     }
 
     public String getTenDangNhap() {
         return tenDangNhap;
     }
+
+    public void setTenDangNhap(String tenDangNhap) {
+        this.tenDangNhap = tenDangNhap;
+    }
+
     public String getQuyen() {
         return quyen;
     }
+
+    public void setQuyen(String quyen) {
+        this.quyen = quyen;
+    }
+
     public String getMatKhau() {
         return matKhau;
     }
+
+    public void setMatKhau(String matKhau) {
+        this.matKhau = matKhau;
+    }
+
     public NhanVien getNhanVien() {
         return nhanVien;
     }
-    
-    public void setTenDangNhap(String tenDangNhap) {
-        if (tenDangNhap == null || tenDangNhap.trim().isEmpty()) {
-            throw new IllegalArgumentException("Tên đăng nhập không hợp lệ (Không được để trống)");
-        }
-        this.tenDangNhap = tenDangNhap.trim();
-    }
-    public void setQuyen(String quyen) {
-        if (quyen == null || (!quyen.equalsIgnoreCase("ADMIN") && !quyen.equalsIgnoreCase("BAN_HANG"))) {
-            throw new IllegalArgumentException("Quyền không hợp lệ (Chỉ nhận 'ADMIN' hoặc 'BAN_HANG')");
-        }
-        this.quyen = quyen.toUpperCase();
-    }
-    public void setMatKhau(String matKhau) {
-        if (matKhau == null || matKhau.trim().length() < 8) {
-            throw new IllegalArgumentException("Mật khẩu phải có ít nhất 8 ký tự");
-        }
-        this.matKhau = matKhau;
-    }
+
     public void setNhanVien(NhanVien nhanVien) {
-        if (nhanVien == null) {
-            throw new IllegalArgumentException("Nhân viên không được rỗng");
-        }
         this.nhanVien = nhanVien;
     }
 
-    public boolean kiemTraDangNhap(String mk) {
-        return this.matKhau != null && this.matKhau.equals(mk);
+    public boolean isLanDauDangNhap() {
+        return lanDauDangNhap;
+    }
+
+    public void setLanDauDangNhap(boolean lanDauDangNhap) {
+        this.lanDauDangNhap = lanDauDangNhap;
     }
 
     @Override
-	public int hashCode() {
-		return Objects.hash(tenDangNhap);
-	}
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof TaiKhoan)) return false;
+        TaiKhoan that = (TaiKhoan) o;
+        return java.util.Objects.equals(tenDangNhap, that.tenDangNhap);
+    }
+
     @Override
-	public boolean equals(Object obj) {
-		if (this == obj)
-			return true;
-		if (obj == null)
-			return false;
-		if (getClass() != obj.getClass())
-			return false;
-		TaiKhoan other = (TaiKhoan) obj;
-		return Objects.equals(tenDangNhap, other.tenDangNhap);
-	}
-    
-	@Override
+    public int hashCode() {
+        return java.util.Objects.hash(tenDangNhap);
+    }
+
+    @Override
     public String toString() {
-        return "TaiKhoan [tenDangNhap=" + tenDangNhap + ", quyen=" + quyen + ", nhanVien=" + (nhanVien != null ? nhanVien.getHoTen() : "") + "]";
+        return String.valueOf(tenDangNhap);
     }
 }

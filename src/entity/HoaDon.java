@@ -1,9 +1,8 @@
 package entity;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 public class HoaDon {
     private String maHoaDon;
@@ -12,46 +11,77 @@ public class HoaDon {
     private LocalDateTime ngayLap;
     private String hinhThucThanhToan;
     private String trangThaiThanhToan;
-    private BigDecimal thueSuatVAT;
+    private double thueSuatVAT;
     private PhanCongCa phanCongCa;
     private int diemSuDung;
+    private ChuongTrinhKhuyenMai khuyenMai;
+    private double soTienGiamKM;
 
-    public HoaDon() {
-        this.ngayLap = LocalDateTime.now();
-        this.trangThaiThanhToan = "Chưa thanh toán";
-        this.thueSuatVAT = new BigDecimal("0.1");
-        this.diemSuDung = 0;
-    }
+    public HoaDon() {}
+
     public HoaDon(String maHoaDon) {
-		this.maHoaDon = maHoaDon;
-	}
-    
-    
-	public HoaDon(String maHoaDon, KhachHang khachHang, NhanVien nhanVien, LocalDateTime ngayLap,
-			String hinhThucThanhToan, String trangThaiThanhToan, BigDecimal thueSuatVAT, PhanCongCa phanCongCa,
-			int diemSuDung) {
-		super();
-		this.maHoaDon = maHoaDon;
-		this.khachHang = khachHang;
-		this.nhanVien = nhanVien;
-		this.ngayLap = ngayLap != null ? ngayLap : LocalDateTime.now();
-		this.hinhThucThanhToan = hinhThucThanhToan;
-		this.trangThaiThanhToan = trangThaiThanhToan != null ? trangThaiThanhToan : "Chưa thanh toán";
-		this.thueSuatVAT = thueSuatVAT;
-		this.phanCongCa = phanCongCa;
-		this.diemSuDung = Math.max(0, diemSuDung);
-	}
+        this.maHoaDon = maHoaDon;
+    }
+
+    public HoaDon(
+            String maHoaDon,
+            KhachHang khachHang,
+            NhanVien nhanVien,
+            LocalDateTime ngayLap,
+            String hinhThucThanhToan,
+            String trangThaiThanhToan,
+            double thueSuatVAT,
+            PhanCongCa phanCongCa,
+            int diemSuDung) {
+        this.maHoaDon = maHoaDon;
+        this.khachHang = khachHang;
+        this.nhanVien = nhanVien;
+        this.ngayLap = ngayLap;
+        this.hinhThucThanhToan = hinhThucThanhToan;
+        this.trangThaiThanhToan = trangThaiThanhToan;
+        this.thueSuatVAT = thueSuatVAT;
+        this.phanCongCa = phanCongCa;
+        this.diemSuDung = diemSuDung;
+    }
+
+    public HoaDon(
+            String maHoaDon,
+            KhachHang khachHang,
+            NhanVien nhanVien,
+            LocalDateTime ngayLap,
+            String hinhThucThanhToan,
+            String trangThaiThanhToan,
+            double thueSuatVAT,
+            PhanCongCa phanCongCa,
+            int diemSuDung,
+            ChuongTrinhKhuyenMai khuyenMai,
+            double soTienGiamKM) {
+        this(
+                maHoaDon,
+                khachHang,
+                nhanVien,
+                ngayLap,
+                hinhThucThanhToan,
+                trangThaiThanhToan,
+                thueSuatVAT,
+                phanCongCa,
+                diemSuDung);
+        this.khuyenMai = khuyenMai;
+        this.soTienGiamKM = soTienGiamKM;
+    }
 
     public String getMaHoaDon() {
         return maHoaDon;
     }
+
     public void setMaHoaDon(String maHoaDon) {
-        this.maHoaDon = maHoaDon != null ? maHoaDon.trim() : null;
+        this.maHoaDon = maHoaDon;
     }
 
     public KhachHang getKhachHang() {
         return khachHang;
     }
+
     public void setKhachHang(KhachHang khachHang) {
         this.khachHang = khachHang;
     }
@@ -59,69 +89,47 @@ public class HoaDon {
     public NhanVien getNhanVien() {
         return nhanVien;
     }
+
     public void setNhanVien(NhanVien nhanVien) {
-        if (nhanVien == null) {
-            throw new IllegalArgumentException("Nhân viên không được rỗng");
-        }
         this.nhanVien = nhanVien;
     }
 
     public LocalDateTime getNgayLap() {
         return ngayLap;
     }
+
     public void setNgayLap(LocalDateTime ngayLap) {
-        if (ngayLap != null && ngayLap.isAfter(LocalDateTime.now())) {
-            throw new IllegalArgumentException("Ngày lập không hợp lệ (Phải nhỏ hơn hoặc bằng ngày giờ hiện tại)");
-        }
         this.ngayLap = ngayLap;
     }
 
     public String getHinhThucThanhToan() {
         return hinhThucThanhToan;
     }
+
     public void setHinhThucThanhToan(String hinhThucThanhToan) {
-        if (hinhThucThanhToan != null && !hinhThucThanhToan.trim().isEmpty()) {
-            if (!hinhThucThanhToan.equalsIgnoreCase("Tiền mặt") && !hinhThucThanhToan.equalsIgnoreCase("Chuyển khoản QR")) {
-                throw new IllegalArgumentException("Hình thức thanh toán không hợp lệ (Tiền mặt hoặc Chuyển khoản QR)");
-            }
-        }
         this.hinhThucThanhToan = hinhThucThanhToan;
     }
 
     public String getTrangThaiThanhToan() {
         return trangThaiThanhToan;
     }
+
     public void setTrangThaiThanhToan(String trangThaiThanhToan) {
-        if (trangThaiThanhToan != null && !trangThaiThanhToan.trim().isEmpty()) {
-            if (!trangThaiThanhToan.equalsIgnoreCase("Chưa thanh toán")
-                    && !trangThaiThanhToan.equalsIgnoreCase("Đã thanh toán")
-                    && !trangThaiThanhToan.equalsIgnoreCase("Đã hủy")) {
-                throw new IllegalArgumentException("Trạng thái thanh toán không hợp lệ (Chưa thanh toán, Đã thanh toán, Đã hủy)");
-            }
-        }
         this.trangThaiThanhToan = trangThaiThanhToan;
     }
 
-    public BigDecimal getThueSuatVAT() {
-        return thueSuatVAT != null ? thueSuatVAT : new BigDecimal("0.1");
+    public double getThueSuatVAT() {
+        return thueSuatVAT;
     }
-    public void setThueSuatVAT(BigDecimal thueSuatVAT) {
-        if (thueSuatVAT != null) {
-            if (thueSuatVAT.compareTo(BigDecimal.ZERO) < 0 || thueSuatVAT.compareTo(BigDecimal.ONE) >= 0) {
-                throw new IllegalArgumentException("Thuế suất VAT không hợp lệ (0 <= thue < 1)");
-            }
-            this.thueSuatVAT = thueSuatVAT;
-        } else {
-            this.thueSuatVAT = new BigDecimal("0.1");
-        }
+
+    public void setThueSuatVAT(double thueSuatVAT) {
+        this.thueSuatVAT = thueSuatVAT;
     }
-    public void setThueSuatVAT(double thue) {
-        setThueSuatVAT(BigDecimal.valueOf(thue));
-    }
-    
+
     public PhanCongCa getPhanCongCa() {
         return phanCongCa;
     }
+
     public void setPhanCongCa(PhanCongCa phanCongCa) {
         this.phanCongCa = phanCongCa;
     }
@@ -129,60 +137,186 @@ public class HoaDon {
     public int getDiemSuDung() {
         return diemSuDung;
     }
+
     public void setDiemSuDung(int diemSuDung) {
-        this.diemSuDung = Math.max(0, diemSuDung);
+        this.diemSuDung = diemSuDung;
     }
 
-    public double tinhTongTienHang(List<ChiTietHoaDon> ds) {
-        if (ds == null || ds.isEmpty()) return 0.0;
-        double sum = 0.0;
-        for (ChiTietHoaDon ct : ds) {
-            sum += ct.getDonGia().doubleValue() * ct.getSoLuong();
+    public ChuongTrinhKhuyenMai getKhuyenMai() {
+        return khuyenMai;
+    }
+
+    public void setKhuyenMai(ChuongTrinhKhuyenMai khuyenMai) {
+        this.khuyenMai = khuyenMai;
+    }
+
+    public double getSoTienGiamKM() {
+        return soTienGiamKM;
+    }
+
+    public void setSoTienGiamKM(double soTienGiamKM) {
+        this.soTienGiamKM = soTienGiamKM;
+    }
+
+    public double getTongTienHang(List<ChiTietHoaDon> ds) {
+        if (ds == null || ds.isEmpty()) {
+            return 0.0;
         }
-        return sum;
-    }
-
-    public double tinhTongGiamGia(List<ChiTietHoaDon> ds) {
-        if (ds == null || ds.isEmpty()) return this.diemSuDung * 1000.0;
-        double sumGiam = 0.0;
-        for (ChiTietHoaDon ct : ds) {
-            sumGiam += ct.getGiamGia().doubleValue();
+        double tong = 0.0;
+        for (int i = 0; i < ds.size(); i++) {
+            ChiTietHoaDon d = ds.get(i);
+            if (d != null && !d.isLaQuaTang()) {
+                tong = lamTronTien(tong + d.getTienHang());
+            }
         }
-        return sumGiam + (this.diemSuDung * 1000.0);
+        return lamTronTien(tong);
     }
 
-    public double tinhTienThueVat(List<ChiTietHoaDon> ds) {
-        double sauGiam = Math.max(0.0, tinhTongTienHang(ds) - tinhTongGiamGia(ds));
-        return sauGiam * getThueSuatVAT().doubleValue();
+    public double getTongGiamKhuyenMai(List<ChiTietHoaDon> ds) {
+        double tongHang = getTongTienHang(ds);
+        if (tongHang <= 0) {
+            return 0.0;
+        }
+        double giam = 0.0;
+        if (soTienGiamKM > 0) {
+            giam = lamTronTien(soTienGiamKM);
+        } else if (khuyenMai != null) {
+            giam = lamTronTien(khuyenMai.tinhSoTienGiam(ds));
+        }
+        if (giam < 0) {
+            giam = 0.0;
+        }
+        return lamTronTien(Math.min(giam, tongHang));
     }
 
-    public double tinhThanhTien(List<ChiTietHoaDon> ds) {
-        double sauGiam = Math.max(0.0, tinhTongTienHang(ds) - tinhTongGiamGia(ds));
-        return sauGiam + tinhTienThueVat(ds);
+    public double getTongTienSauKhuyenMai(List<ChiTietHoaDon> ds) {
+        return lamTronTien(getTongTienHang(ds) - getTongGiamKhuyenMai(ds));
     }
 
-    
-    @Override
-	public boolean equals(Object obj) {
-		if (this == obj)
-			return true;
-		if (obj == null)
-			return false;
-		if (getClass() != obj.getClass())
-			return false;
-		HoaDon other = (HoaDon) obj;
-		return Objects.equals(maHoaDon, other.maHoaDon);
-	}
-	@Override
-	public int hashCode() {
-		return Objects.hash(maHoaDon);
-	}
+    public double getTienGiamTuDiem() {
+        return diemSuDung * 1000.0;
+    }
+
+    public double getTongTruocVAT(List<ChiTietHoaDon> ds) {
+        return lamTronTien(getTongTienSauKhuyenMai(ds) - getTienGiamTuDiem());
+    }
+
+    public double getTienVAT(List<ChiTietHoaDon> ds) {
+        return lamTronTien(getTongTruocVAT(ds) * thueSuatVAT);
+    }
+
+    public double getTongThanhToan(List<ChiTietHoaDon> ds) {
+        return lamTronTien(getTongTruocVAT(ds) + getTienVAT(ds));
+    }
+
+    public int getDiemDuocCong(List<ChiTietHoaDon> ds) {
+        return tinhDiemDuocCong(getTongThanhToan(ds));
+    }
+
+    public int getDiemSuDungToiDa(List<ChiTietHoaDon> ds, int soDuDiem) {
+        return tinhDiemSuDungToiDa(getTongTienSauKhuyenMai(ds), soDuDiem);
+    }
+
+    public double getTienThua(List<ChiTietHoaDon> ds, double tienKhachDua) {
+        return tinhTienThua(tienKhachDua, getTongThanhToan(ds));
+    }
+
+    public static double tinhTienThua(double tienKhachDua, double tongThanhToan) {
+        return lamTronTien(tienKhachDua - tongThanhToan);
+    }
+
+    public List<Object[]> phanBoTienThucTra(List<ChiTietHoaDon> chiTiet) {
+        List<ChiTietHoaDon> ds = new ArrayList<>();
+        if (chiTiet != null) {
+            for (int i = 0; i < chiTiet.size(); i++) {
+                ChiTietHoaDon item = chiTiet.get(i);
+                if (item != null) {
+                    ds.add(item);
+                }
+            }
+        }
+        // Sắp xếp dòng mua thường trước dòng quà tặng, sau đó theo mã sản phẩm tăng dần.
+        for (int i = 0; i < ds.size() - 1; i++) {
+            for (int j = i + 1; j < ds.size(); j++) {
+                ChiTietHoaDon a = ds.get(i);
+                ChiTietHoaDon b = ds.get(j);
+                int cmpQuaTang = Boolean.compare(a.isLaQuaTang(), b.isLaQuaTang());
+                String maA = a.getSanPham() == null || a.getSanPham().getMaSanPham() == null
+                        ? ""
+                        : a.getSanPham().getMaSanPham();
+                String maB = b.getSanPham() == null || b.getSanPham().getMaSanPham() == null
+                        ? ""
+                        : b.getSanPham().getMaSanPham();
+                if (cmpQuaTang > 0 || (cmpQuaTang == 0 && maA.compareTo(maB) > 0)) {
+                    ds.set(i, b);
+                    ds.set(j, a);
+                }
+            }
+        }
+
+        List<Object[]> kq = new ArrayList<>();
+        double tongTienHangMua = getTongTienHang(ds);
+        double tongThanhToan = getTongThanhToan(ds);
+        int viTriMuaCuoi = -1;
+        for (int i = 0; i < ds.size(); i++) {
+            if (!ds.get(i).isLaQuaTang()) {
+                viTriMuaCuoi = i;
+            }
+        }
+
+        double daPhanBo = 0.0;
+        double luyKeHang = 0.0;
+        for (int i = 0; i < ds.size(); i++) {
+            ChiTietHoaDon d = ds.get(i);
+            String maSP = d.getSanPham() == null ? "" : d.getSanPham().getMaSanPham();
+            if (d.isLaQuaTang()) {
+                kq.add(new Object[] {maSP, 0.0});
+            } else {
+                luyKeHang = lamTronTien(luyKeHang + d.getTienHang());
+                double muc;
+                if (i == viTriMuaCuoi) {
+                    muc = tongThanhToan;
+                } else if (tongTienHangMua <= 0) {
+                    muc = 0.0;
+                } else {
+                    muc = lamTronTien(tongThanhToan * luyKeHang / tongTienHangMua);
+                }
+                double phanBoDong = lamTronTien(muc - daPhanBo);
+                kq.add(new Object[] {maSP, phanBoDong});
+                daPhanBo = lamTronTien(muc);
+            }
+        }
+        return kq;
+    }
+
+    public static int tinhDiemDuocCong(double thanhToan) {
+        double diem = lamTronTien(thanhToan) / 100000.0;
+        diem = diem < 0 ? Math.ceil(diem) : Math.floor(diem);
+        if (diem > Integer.MAX_VALUE || diem < Integer.MIN_VALUE)
+            throw new ArithmeticException("Số điểm vượt giới hạn cho phép.");
+        return (int) diem;
+    }
+
+    public static int tinhDiemSuDungToiDa(double sauGiam, int soDuDiem) {
+        return (int) Math.min(soDuDiem, Math.floor(lamTronTien(sauGiam) / 2000.0));
+    }
+
+    public static double lamTronTien(double n) {
+        if (!Double.isFinite(n) || !Double.isFinite(n * 100.0))
+            throw new IllegalArgumentException("Số tiền không hợp lệ.");
+        double giaTri = Math.abs(n) * 100.0;
+        double ketQua = giaTri < 4503599627370496.0
+                ? Math.floor(Math.nextUp(giaTri) + 0.5) : giaTri;
+        double tien = Math.copySign(ketQua / 100.0, n);
+        return tien == 0.0 ? 0.0 : tien;
+    }
+
+    public static int soSanhTien(double a, double b) {
+        return Double.compare(lamTronTien(a), lamTronTien(b));
+    }
 
     @Override
     public String toString() {
-        return "HoaDon [maHoaDon=" + maHoaDon + ", ngayLap=" + ngayLap + ", nv="
-                + (nhanVien != null ? nhanVien.getHoTen() : "")
-                + ", kh=" + (khachHang != null ? khachHang.getHoTen() : "Vãng lai")
-                + ", tt=" + trangThaiThanhToan + "]";
+        return String.valueOf(maHoaDon);
     }
 }

@@ -1,13 +1,14 @@
 package gui;
 
-import dao.ChiTietHoaDon_DAO;
-import dao.HoaDon_DAO;
+import bus.ChiTietHoaDon_BUS;
+import bus.HoaDon_BUS;
 
+import entity.ChiTietHoaDon;
 import entity.HoaDon;
 import entity.TaiKhoan;
 
-import util.*;
-import util.GiaoDien;
+import until.GiaoDien;
+import until.InHoaDon;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -17,6 +18,7 @@ import java.awt.Frame;
 import java.awt.Image;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.List;
 
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -29,13 +31,10 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 
 public class ThanhToan_GUI extends JDialog implements ActionListener {
-    // MÃ u dÃ¹ng chung Ä‘Æ°á»£c khai bÃ¡o á»Ÿ Ä‘áº§u lá»›p.
+    private static final long serialVersionUID = 1L;
+
     private static final Color PRIMARY = GiaoDien.PRIMARY,
-            DARK = GiaoDien.DARK,
-            BACKGROUND = GiaoDien.BACKGROUND,
-            SURFACE = GiaoDien.SURFACE,
-            TEXT = GiaoDien.TEXT,
-            BORDER = GiaoDien.BORDER,
+            MUTED = GiaoDien.MUTED,
             ERROR = GiaoDien.ERROR;
 
     private final String ma;
@@ -43,67 +42,123 @@ public class ThanhToan_GUI extends JDialog implements ActionListener {
     private final double total;
     private boolean daThanhToan;
     private final JComboBox<String> hinhThuc =
-            new JComboBox<>(new String[] {"Tiá»n máº·t", "Chuyá»ƒn khoáº£n QR"});
+            new JComboBox<>(new String[] {"Tiền mặt", "Chuyển khoản QR"});
     private final JTextField tienNhan = new JTextField(16);
-    private final JLabel lblTienThua = new JLabel("Nháº­p sá»‘ tiá»n khÃ¡ch Ä‘Æ°a.");
+    private final JLabel lblTienThua = new JLabel("Nhập số tiền khách đưa.");
     private final JCheckBox daNhan =
-            new JCheckBox("ÄÃ£ kiá»ƒm tra tiá»n chuyá»ƒn khoáº£n vÃ o tÃ i khoáº£n cá»­a hÃ ng");
-    private final JButton btnQR = taoNut("Hiá»‡n QR"),
-            btnTra = taoNut("Thanh toÃ¡n & xuáº¥t hÃ³a Ä‘Æ¡n"),
-            btnDong = taoNut("Äá»ƒ sau");
+            new JCheckBox("Đã kiểm tra tiền chuyển khoản vào tài khoản cửa hàng");
+    private final JCheckBox chkInBill =
+            new JCheckBox("Tự động in ra máy in bill ngay sau khi thanh toán", true);
+    private final JComboBox<String> cboKhoGiay =
+            new JComboBox<>(
+                    new String[] {"Khổ bill 80mm (K80 - Bách Hóa Xanh)", "Khổ bill 58mm (K57)"});
+    private final JComboBox<String> cboMayIn = new JComboBox<>();
+    private final JButton btnTaiMayIn = taoNut("Làm mới máy in");
+    private final JButton btnDungSoTien = GiaoDien.nutVang("Đúng số tiền"),
+            btnQR = GiaoDien.nutVang("Hiện mã VietQR"),
+            btnTra = GiaoDien.nutChinh("THANH TOÁN & IN HÓA ĐƠN"),
+            btnDong = taoNut("Để sau");
 
     public ThanhToan_GUI(Frame chu, String ma, TaiKhoan tk) throws Exception {
-        super(chu, "Thanh toÃ¡n " + ma, true);
+        super(chu, "Xác nhận thanh toán", true);
         this.ma = ma;
         this.tk = tk;
-        HoaDon h = new HoaDon_DAO().tim(ma);
-        if (h == null || !"ChÆ°a thanh toÃ¡n".equals(h.getTrangThaiThanhToan()))
+        HoaDon h = new HoaDon_BUS().tim(ma);
+        if (h == null || !"Chưa thanh toán".equals(h.getTrangThaiThanhToan()))
             throw new IllegalArgumentException(
-                    "HÃ³a Ä‘Æ¡n khÃ´ng tá»“n táº¡i hoáº·c khÃ´ng cÃ²n chá» thanh toÃ¡n.");
-        total =
-                InHoaDon.phaiTra(
-                        new ChiTietHoaDon_DAO().getTheoHoaDon(ma),
-                        h.getDiemSuDung(),
-                        h.getThueSuatVAT());
+                    "Hóa đơn không tồn tại hoặc không còn chờ thanh toán.");
+        List<ChiTietHoaDon> dsChiTiet = new ChiTietHoaDon_BUS().getTheoHoaDon(ma);
+        total = h.getTongThanhToan(dsChiTiet);
+
         JPanel p = new JPanel();
         GiaoDien.boCuc(p);
         JLabel soTien = new JLabel(formatGia(total) + " VND");
         soTien.setFont(GiaoDien.phong(Font.BOLD, 30));
         soTien.setForeground(PRIMARY);
-        JPanel tongTien = GiaoDien.the("Tá»”NG Cáº¦N THANH TOÃN", soTien, null);
+
+        String tenKM =
+                h.getKhuyenMai() == null
+                        ? "Không áp dụng KM"
+                        : h.getKhuyenMai().getTenChuongTrinh();
+        JLabel lblTomTat =
+                GiaoDien.nhan(
+                        "Tiền hàng: "
+                                + formatGia(h.getTongTienHang(dsChiTiet))
+                                + " đ  ·  KM ("
+                                + tenKM
+                                + "): -"
+                                + formatGia(h.getTongGiamKhuyenMai(dsChiTiet))
+                                + " đ  ·  Điểm: -"
+                                + formatGia(h.getTienGiamTuDiem())
+                                + " đ  ·  VAT: "
+                                + formatGia(h.getTienVAT(dsChiTiet))
+                                + " đ",
+                        12,
+                        false,
+                        MUTED);
+
+        JPanel tongTien = GiaoDien.the("TỔNG CẦN THANH TOÁN", soTien, lblTomTat);
         tongTien.setBackground(GiaoDien.PRIMARY_SOFT);
         JPanel form =
                 GiaoDien.form(
-                        1, "HÃ¬nh thá»©c thanh toÃ¡n", hinhThuc, "Tiá»n khÃ¡ch Ä‘Æ°a (VND)", tienNhan);
-        lblTienThua.setForeground(GiaoDien.MUTED);
-        JPanel noiDung = GiaoDien.doc(form, lblTienThua, taoDong(btnQR), daNhan);
+                        1,
+                        "Hình thức thanh toán",
+                        hinhThuc,
+                        "Tiền khách đưa (VND)",
+                        tienNhan,
+                        "Khổ giấy máy in bill",
+                        cboKhoGiay);
+        JPanel dongMayIn = new JPanel(new BorderLayout(8, 0));
+        dongMayIn.setOpaque(false);
+        dongMayIn.add(cboMayIn, BorderLayout.CENTER);
+        dongMayIn.add(btnTaiMayIn, BorderLayout.EAST);
+
+        lblTienThua.setForeground(MUTED);
+        chkInBill.setOpaque(false);
+        JPanel noiDung =
+                GiaoDien.doc(
+                        form,
+                        lblTienThua,
+                        taoDong(btnDungSoTien, btnQR),
+                        daNhan,
+                        chkInBill,
+                        dongMayIn);
         p.add(tongTien, BorderLayout.NORTH);
-        p.add(GiaoDien.the("ThÃ´ng tin thanh toÃ¡n", noiDung, null), BorderLayout.CENTER);
+        p.add(GiaoDien.the("Thông tin thanh toán & Máy in hóa đơn", noiDung, null), BorderLayout.CENTER);
         p.add(taoDong(btnTra, btnDong), BorderLayout.SOUTH);
         setContentPane(p);
         GiaoDien.trangTri(p);
-        tienNhan.setToolTipText("VÃ­ dá»¥: 1000000 hoáº·c 1,000,000");
+        btnTra.setFont(GiaoDien.phong(Font.BOLD, 15));
+        btnTra.setPreferredSize(new java.awt.Dimension(260, 44));
+        napDanhSachMayIn();
+        tienNhan.setToolTipText("Ví dụ: 1000000 hoặc 1,000,000");
+        btnDungSoTien.addActionListener(this);
         btnQR.addActionListener(this);
+        btnTaiMayIn.addActionListener(this);
+        chkInBill.addActionListener(this);
         btnTra.addActionListener(this);
         btnDong.addActionListener(this);
         hinhThuc.addActionListener(this);
         tienNhan.getDocument()
                 .addDocumentListener(
                         new javax.swing.event.DocumentListener() {
+                            @Override
                             public void insertUpdate(javax.swing.event.DocumentEvent e) {
                                 hienTienThua();
                             }
 
+                            @Override
                             public void removeUpdate(javax.swing.event.DocumentEvent e) {
                                 hienTienThua();
                             }
 
+                            @Override
                             public void changedUpdate(javax.swing.event.DocumentEvent e) {
                                 hienTienThua();
                             }
                         });
         capNhatHinhThuc();
-        setSize(720, 640);
+        setSize(760, 725);
         setResizable(false);
         setLocationRelativeTo(chu);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -120,41 +175,86 @@ public class ThanhToan_GUI extends JDialog implements ActionListener {
         hinhThuc.setSelectedItem(ten);
     }
 
+    private void napDanhSachMayIn() {
+        cboMayIn.removeAllItems();
+        List<String> dsMay = InHoaDon.danhSachTenMayIn();
+        if (dsMay.isEmpty()) {
+            cboMayIn.addItem("(Chưa cắm máy in — chỉ lưu & mở bản xem trước Bill 80mm)");
+        } else {
+            for (int i = 0; i < dsMay.size(); i++) {
+                cboMayIn.addItem(dsMay.get(i));
+            }
+        }
+        boolean batIn = chkInBill.isSelected();
+        cboMayIn.setEnabled(batIn);
+        cboKhoGiay.setEnabled(batIn);
+        btnTaiMayIn.setEnabled(batIn);
+    }
+
     @Override
     public void actionPerformed(ActionEvent e) {
         Object o = e.getSource();
         try {
-            if (o.equals(btnDong)) dispose();
-            else if (o.equals(hinhThuc)) capNhatHinhThuc();
-            else if (o.equals(btnQR)) {
+            if (o.equals(btnDong)) {
+                dispose();
+            } else if (o.equals(btnTaiMayIn) || o.equals(chkInBill)) {
+                napDanhSachMayIn();
+            } else if (o.equals(hinhThuc)) {
+                capNhatHinhThuc();
+            } else if (o.equals(btnDungSoTien)) {
+                tienNhan.setText(formatGia(total));
+                tienNhan.requestFocusInWindow();
+            } else if (o.equals(btnQR)) {
                 if (hienThiDialogQR()) {
                     daNhan.setSelected(true);
                     btnTra.doClick();
                 }
             } else if (o.equals(btnTra)) {
                 String ht = (String) hinhThuc.getSelectedItem();
-                double nhan =
-                        "Tiá»n máº·t".equals(ht)
-                                ? InHoaDon.soTien(tienNhan.getText())
-                                : 0.0;
+                double nhan = "Tiền mặt".equals(ht) ? InHoaDon.soTien(tienNhan.getText()) : 0.0;
                 btnTra.setEnabled(false);
-                double thua = new HoaDon_DAO().thanhToan(ma, ht, nhan, daNhan.isSelected(), tk);
+                double thua = new HoaDon_BUS().thanhToan(ma, ht, nhan, daNhan.isSelected(), tk);
                 daThanhToan = true;
-                String thongBao = "Thanh toÃ¡n thÃ nh cÃ´ng. Tiá»n thá»«a: " + formatGia(thua) + " VND";
+                String thongBao =
+                        "Thanh toán thành công. Tiền thừa: " + formatGia(thua) + " VND";
                 java.io.File pdf = null;
                 try {
                     pdf = InHoaDon.xuatFilePDF(ma);
-                    if (!InHoaDon.moFilePDF(pdf))
-                        thongBao += "\nPDF Ä‘Ã£ lÆ°u: " + pdf.getAbsolutePath();
-                } catch (Exception | LinkageError loiIn) {
-                    thongBao +=
-                            pdf == null
-                                    ? "\nChÆ°a xuáº¥t Ä‘Æ°á»£c PDF: "
-                                            + loiIn.getMessage()
-                                            + "\nBáº¡n cÃ³ thá»ƒ in láº¡i táº¡i mÃ n HÃ³a Ä‘Æ¡n."
-                                    : "\nPDF Ä‘Ã£ lÆ°u: "
-                                            + pdf.getAbsolutePath()
-                                            + "\nChÆ°a má»Ÿ tá»± Ä‘á»™ng Ä‘Æ°á»£c file PDF.";
+                } catch (Exception | LinkageError ignorePdf) {
+                }
+
+                if (chkInBill.isSelected()) {
+                    try {
+                        boolean kho80 = cboKhoGiay.getSelectedIndex() == 0;
+                        String tenMay =
+                                cboMayIn.getSelectedItem() == null
+                                        ? null
+                                        : cboMayIn.getSelectedItem().toString();
+                        Object[] kqIn =
+                                InHoaDon.xuatVaInBillNhiet(ma, kho80, tenMay, nhan, thua, true);
+                        java.io.File billPdf = (java.io.File) kqIn[0];
+                        boolean daInVatLy = Boolean.TRUE.equals(kqIn[1]);
+                        thongBao += "\n" + kqIn[2];
+                        if (!daInVatLy && billPdf != null) {
+                            InHoaDon.moFilePDF(billPdf);
+                        }
+                    } catch (Exception | LinkageError loiBill) {
+                        thongBao += "\nLỗi gửi lệnh máy in bill: " + loiBill.getMessage();
+                        if (pdf != null) {
+                            try {
+                                InHoaDon.moFilePDF(pdf);
+                            } catch (Exception ignore) {
+                            }
+                        }
+                    }
+                } else if (pdf != null) {
+                    try {
+                        if (!InHoaDon.moFilePDF(pdf)) {
+                            thongBao += "\nPDF đã lưu: " + pdf.getAbsolutePath();
+                        }
+                    } catch (Exception ignore) {
+                        thongBao += "\nPDF đã lưu: " + pdf.getAbsolutePath();
+                    }
                 }
                 JOptionPane.showMessageDialog(this, thongBao);
                 dispose();
@@ -165,11 +265,10 @@ public class ThanhToan_GUI extends JDialog implements ActionListener {
         }
     }
 
-    /** CÃ¡ch bá»‘ trÃ­ QR vÃ  nÃºt xÃ¡c nháº­n nháº­n tiá»n theo file máº«u. */
     private boolean hienThiDialogQR() throws Exception {
         java.awt.image.BufferedImage img = InHoaDon.taoQR(ma, total);
         final boolean[] daNhanTien = {false};
-        JDialog qrDialog = new JDialog(this, "QuÃ©t mÃ£ chuyá»ƒn khoáº£n", true);
+        JDialog qrDialog = new JDialog(this, "Quét mã chuyển khoản", true);
         JPanel p = new JPanel();
         GiaoDien.boCuc(p);
         double tyLe = Math.min(360.0 / img.getWidth(), 420.0 / img.getHeight());
@@ -181,21 +280,21 @@ public class ThanhToan_GUI extends JDialog implements ActionListener {
                                         Math.max(1, (int) (img.getHeight() * tyLe)),
                                         Image.SCALE_SMOOTH)));
         JLabel tieuDe =
-                new JLabel("Má»i khÃ¡ch quÃ©t mÃ£ - " + formatGia(total) + " VND", JLabel.CENTER);
-        JButton xacNhan = taoNut("XÃC NHáº¬N: TÃ”I ÄÃƒ NHáº¬N TIá»€N");
-        JButton dong = taoNut("ÄÃ³ng / Ä‘á»ƒ sau");
+                new JLabel("Mời khách quét mã - " + formatGia(total) + " VND", JLabel.CENTER);
+        JButton xacNhan = GiaoDien.nutChinh("XÁC NHẬN: TÔI ĐÃ NHẬN TIỀN");
+        JButton dong = taoNut("Đóng / để sau");
         xacNhan.addActionListener(
                 a -> {
                     daNhanTien[0] = true;
                     qrDialog.dispose();
                 });
         dong.addActionListener(a -> qrDialog.dispose());
-        p.add(GiaoDien.doc(tieuDe, new JLabel("HÃ³a Ä‘Æ¡n: " + ma)), BorderLayout.NORTH);
+        p.add(GiaoDien.doc(tieuDe, new JLabel("Hóa đơn: " + ma)), BorderLayout.NORTH);
         p.add(anh, BorderLayout.CENTER);
         p.add(
                 GiaoDien.doc(
                         GiaoDien.ghiChu(
-                                "Kiá»ƒm tra giao dá»‹ch vÃ o tÃ i khoáº£n cá»­a hÃ ng trÆ°á»›c khi xÃ¡c nháº­n."),
+                                "Kiểm tra giao dịch vào tài khoản cửa hàng trước khi xác nhận."),
                         taoDong(xacNhan, dong)),
                 BorderLayout.SOUTH);
         GiaoDien.trangTri(p);
@@ -211,6 +310,7 @@ public class ThanhToan_GUI extends JDialog implements ActionListener {
     private void capNhatHinhThuc() {
         boolean tienMat = hinhThuc.getSelectedIndex() == 0;
         tienNhan.setEnabled(tienMat);
+        btnDungSoTien.setEnabled(tienMat);
         btnQR.setEnabled(!tienMat);
         daNhan.setEnabled(!tienMat);
         daNhan.setSelected(false);
@@ -218,32 +318,28 @@ public class ThanhToan_GUI extends JDialog implements ActionListener {
             hienTienThua();
             tienNhan.requestFocusInWindow();
         } else {
-            lblTienThua.setForeground(GiaoDien.MUTED);
-            lblTienThua.setText("XÃ¡c nháº­n sau khi Ä‘Ã£ nháº­n tiá»n vÃ o tÃ i khoáº£n cá»­a hÃ ng.");
+            lblTienThua.setForeground(MUTED);
+            lblTienThua.setText("Xác nhận sau khi đã nhận tiền vào tài khoản cửa hàng.");
         }
     }
 
     private void hienTienThua() {
         if (hinhThuc.getSelectedIndex() != 0) return;
         try {
-            double thua = InHoaDon.tron(InHoaDon.soTien(tienNhan.getText()) - total);
+            double thua = HoaDon.tinhTienThua(InHoaDon.soTien(tienNhan.getText()), total);
             lblTienThua.setForeground(thua < 0 ? ERROR : PRIMARY);
             lblTienThua.setText(
-                    (thua < 0 ? "CÃ²n thiáº¿u: " : "Tiá»n tráº£ láº¡i: ")
+                    (thua < 0 ? "Còn thiếu: " : "Tiền trả lại: ")
                             + formatGia(Math.abs(thua))
                             + " VND");
         } catch (NumberFormatException e) {
-            lblTienThua.setForeground(GiaoDien.MUTED);
-            lblTienThua.setText("Nháº­p sá»‘ tiá»n khÃ¡ch Ä‘Æ°a.");
+            lblTienThua.setForeground(MUTED);
+            lblTienThua.setText("Nhập số tiền khách đưa.");
         }
     }
 
     private String formatGia(double gia) {
-        java.text.DecimalFormat df =
-                new java.text.DecimalFormat(
-                        "#,##0.##",
-                        java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US));
-        return df.format(gia);
+        return InHoaDon.tien(gia);
     }
 
     private JPanel taoDong(Component... cs) {
@@ -252,14 +348,10 @@ public class ThanhToan_GUI extends JDialog implements ActionListener {
 
     private void thongBaoLoi(Component c, Exception e) {
         JOptionPane.showMessageDialog(
-                c, e.getMessage(), "KhÃ´ng thá»±c hiá»‡n Ä‘Æ°á»£c", JOptionPane.ERROR_MESSAGE);
+                c, e.getMessage(), "Không thực hiện được", JOptionPane.ERROR_MESSAGE);
     }
 
     private JButton taoNut(String t) {
         return GiaoDien.nut(t);
-    }
-
-    private JLabel taoTieuDe(String t) {
-        return GiaoDien.tieuDe(t);
     }
 }

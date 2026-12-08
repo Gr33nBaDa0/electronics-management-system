@@ -113,16 +113,7 @@ public class NhanVien_DAO {
                 stmt.setDate(11, java.sql.Date.valueOf(x.getNgayBatDauLV()));
                 stmt.executeUpdate();
             }
-            String sql2 =
-                    "INSERT INTO dbo.TaiKhoan(TenDangNhap,Quyen,MatKhau,MaNhanVien)"
-                            + " VALUES(?,?,?,?)";
-            try (PreparedStatement stmt3 = con.prepareStatement(sql2)) {
-                stmt3.setString(1, taiKhoan.getTenDangNhap());
-                stmt3.setString(2, quyen);
-                stmt3.setString(3, taiKhoan.getMatKhau());
-                stmt3.setString(4, x.getMaNhanVien());
-                stmt3.executeUpdate();
-            }
+            new TaiKhoan_DAO().insertTaiKhoan(con, taiKhoan, quyen, x.getMaNhanVien());
             con.commit();
         } catch (SQLException | RuntimeException e) {
             con.rollback();
