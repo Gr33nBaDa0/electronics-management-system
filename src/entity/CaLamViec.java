@@ -54,6 +54,19 @@ public class CaLamViec {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof CaLamViec)) return false;
+        CaLamViec that = (CaLamViec) o;
+        return java.util.Objects.equals(maCa, that.maCa);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(maCa);
+    }
+
+    @Override
     public String toString() {
         return maCa + " · " + tenCa + " (" + gioBatDau + "–" + gioKetThuc + ")";
     }

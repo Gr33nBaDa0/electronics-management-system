@@ -344,7 +344,8 @@ public class PhanCongCa_GUI extends JPanel implements ActionListener {
                 return;
             }
             if (o.equals(btnXoa)) {
-                int i = table.getSelectedRow();
+                int viewRow = table.getSelectedRow();
+                int i = viewRow < 0 ? -1 : table.convertRowIndexToModel(viewRow);
                 if (i < 0 || i >= hienThi.size()) {
                     throw new IllegalArgumentException("Vui lòng chọn dòng phân công cần xóa.");
                 }

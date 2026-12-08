@@ -15,13 +15,13 @@ public class PhanCongCa_BUS {
         return dao.getAllPhanCongCa(tk);
     }
 
-    public void kiemTraMangMenhGia(int[] soTo9MenhGia) throws SQLException {
-        if (soTo9MenhGia == null || soTo9MenhGia.length != PhanCongCa.MENH_GIA.length) {
+    public void kiemTraMangMenhGia(int[] soToMenhGia) throws SQLException {
+        if (soToMenhGia == null || soToMenhGia.length != PhanCongCa.MENH_GIA.length) {
             throw new SQLException(
                     "Bảng kiểm đếm cần đủ " + PhanCongCa.MENH_GIA.length + " mệnh giá tiền VNĐ.");
         }
-        for (int i = 0; i < soTo9MenhGia.length; i++) {
-            if (soTo9MenhGia[i] < 0) {
+        for (int i = 0; i < soToMenhGia.length; i++) {
+            if (soToMenhGia[i] < 0) {
                 throw new SQLException(
                         "Số tờ mệnh giá " + PhanCongCa.MENH_GIA[i] + " đ không được âm.");
             }
@@ -42,7 +42,7 @@ public class PhanCongCa_BUS {
         if (ngay == null || ngay.isBefore(LocalDate.now())) {
             throw new SQLException("Không phân công ngày quá khứ.");
         }
-        String quay = (maQuay == null || maQuay.trim().isEmpty()) ? "QUAY_01" : maQuay.trim();
+        String quay = (maQuay == null || maQuay.trim().isEmpty()) ? null : maQuay.trim();
         dao.phanCong(nv.trim(), ca.trim(), ngay, quay, ghiChu, tk);
     }
 
@@ -65,23 +65,23 @@ public class PhanCongCa_BUS {
         return dao.kiemTraXungDotQuay(maQuay, maNVHienTai);
     }
 
-    public void moCaVoiMenhGia(String maPhanCong, int[] soTo9MenhGia, TaiKhoan tk)
+    public void moCaVoiMenhGia(String maPhanCong, int[] soToMenhGia, TaiKhoan tk)
             throws SQLException {
         if (maPhanCong == null || maPhanCong.trim().isEmpty()) {
             throw new SQLException("Mã phân công ca không hợp lệ.");
         }
-        kiemTraMangMenhGia(soTo9MenhGia);
-        dao.moCaVoiMenhGia(maPhanCong.trim(), soTo9MenhGia, tk);
+        kiemTraMangMenhGia(soToMenhGia);
+        dao.moCaVoiMenhGia(maPhanCong.trim(), soToMenhGia, tk);
     }
 
     public void dongCaVoiMenhGia(
-            String maPhanCong, int[] soTo9MenhGia, String giaiTrinh, TaiKhoan tk)
+            String maPhanCong, int[] soToMenhGia, String giaiTrinh, TaiKhoan tk)
             throws SQLException {
         if (maPhanCong == null || maPhanCong.trim().isEmpty()) {
             throw new SQLException("Mã phân công ca không hợp lệ.");
         }
-        kiemTraMangMenhGia(soTo9MenhGia);
-        dao.dongCaVoiMenhGia(maPhanCong.trim(), soTo9MenhGia, giaiTrinh, tk);
+        kiemTraMangMenhGia(soToMenhGia);
+        dao.dongCaVoiMenhGia(maPhanCong.trim(), soToMenhGia, giaiTrinh, tk);
     }
 
     public void xoa(String id, TaiKhoan tk) throws SQLException {
@@ -100,12 +100,5 @@ public class PhanCongCa_BUS {
 
     public double tienLyThuyet(String pc, TaiKhoan tk) throws SQLException {
         return dao.tienLyThuyet(pc, tk);
-    }
-
-    public void dongCa(String id, double dem, String lyDo, TaiKhoan tk) throws SQLException {
-        if (dem < 0) {
-            throw new SQLException("Tiền mặt thực đếm cuối ca không được âm.");
-        }
-        dao.dongCa(id, dem, lyDo, tk);
     }
 }

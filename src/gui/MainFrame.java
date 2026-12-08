@@ -90,6 +90,7 @@ public class MainFrame extends JFrame implements ActionListener {
         {"Khách hàng", "Ctrl+4", "ctrl 4"},
         {"Đổi trả", "Ctrl+3", "ctrl 3"},
         {"Phiếu nhập hàng", "Ctrl+6", "ctrl 6"},
+        {"Báo cáo cá nhân", "Ctrl+B", "ctrl B"},
         {"Lịch sử ca & Log", "Alt+L", "alt L"}
     };
 
@@ -98,6 +99,8 @@ public class MainFrame extends JFrame implements ActionListener {
         {"Sản phẩm", "Ctrl+5", "ctrl 5"},
         {"Phiếu nhập hàng", "Ctrl+6", "ctrl 6"},
         {"Đổi trả", "Ctrl+3", "ctrl 3"},
+        {"Hóa đơn", "Ctrl+2", "ctrl 2"},
+        {"Khách hàng", "Ctrl+4", "ctrl 4"},
         {"Khuyến mãi", "Ctrl+7", "ctrl 7"},
         {"Tra cứu tư vấn", "Ctrl+F2", "ctrl F2"}
     };
@@ -122,7 +125,7 @@ public class MainFrame extends JFrame implements ActionListener {
                     "Báo cáo",
                     "Sao lưu / thiết lập");
     private static final List<String> MAN_CHI_BAN_HANG =
-            Arrays.asList("Ca hiện tại", "Bán hàng POS");
+            Arrays.asList("Ca hiện tại", "Bán hàng POS", "Báo cáo cá nhân");
 
     public MainFrame(TaiKhoan tk) {
         this.tk = tk;
@@ -510,16 +513,19 @@ public class MainFrame extends JFrame implements ActionListener {
                                 "    Ctrl+8 Ca hiện tại          Ctrl+1 Bán hàng POS     Ctrl+2"
                                         + " Hóa đơn",
                                 "    Ctrl+F2 Tra cứu tư vấn      Ctrl+4 Khách hàng",
-                                "    Ctrl+3 Đổi trả              Ctrl+6 Phiếu nhập       Alt+L"
-                                        + " Lịch sử ca & Log",
+                                "    Ctrl+3 Đổi trả              Ctrl+6 Phiếu nhập       Ctrl+B"
+                                        + " Báo cáo cá nhân",
+                                "    Alt+L Lịch sử ca & Log",
                                 "  Quản lý (ADMIN):",
                                 "    Ctrl+5 Sản phẩm             Ctrl+6 Phiếu nhập       Ctrl+3"
                                         + " Đổi trả",
-                                "    Ctrl+7 Khuyến mãi           Ctrl+F2 Tra cứu tư vấn",
-                                "    Ctrl+8 Phân công ca         Ctrl+9 Danh mục ca      Alt+L"
-                                        + " Lịch sử ca & Log",
-                                "    Ctrl+0 Nhân viên/tài khoản  Ctrl+B Báo cáo          Ctrl+G"
-                                        + " Sao lưu/thiết lập",
+                                "    Ctrl+2 Hóa đơn              Ctrl+4 Khách hàng       Ctrl+7"
+                                        + " Khuyến mãi",
+                                "    Ctrl+F2 Tra cứu tư vấn      Ctrl+8 Phân công ca     Ctrl+9"
+                                        + " Danh mục ca",
+                                "    Alt+L Lịch sử ca & Log      Ctrl+0 Nhân viên/TK     Ctrl+B"
+                                        + " Báo cáo",
+                                "    Ctrl+G Sao lưu/thiết lập",
                                 "  Chung:",
                                 "    Alt+Home Dashboard          Ctrl+L Đăng xuất"
                                         + "        Ctrl+Shift+P Đổi mật khẩu",
@@ -642,6 +648,8 @@ public class MainFrame extends JFrame implements ActionListener {
                 return new NhanVien_GUI(tk);
             case "Báo cáo":
                 return new BaoCao_GUI(tk, this);
+            case "Báo cáo cá nhân":
+                return new BaoCaoNhanVien_GUI(tk);
             case "Sao lưu / thiết lập":
                 return new SaoLuu_GUI(tk);
             default:
@@ -733,8 +741,8 @@ public class MainFrame extends JFrame implements ActionListener {
     }
 
     /** Đăng xuất tự động ngay sau khi nhân viên hoàn tất kết ca. */
-    public void dangXuatSauKetCa() {
-        ghiLogDangXuatAnToan("Đăng xuất sau khi kết ca");
+    public void dangXuatSauKetCa(String maCa) {
+        ghiLogDangXuatAnToan("Đăng xuất sau khi kết ca", maCa);
         thucHienThoatVeDangNhap();
     }
 
@@ -753,13 +761,17 @@ public class MainFrame extends JFrame implements ActionListener {
     }
 
     private void ghiLogDangXuatAnToan(String chiTiet) {
+        ghiLogDangXuatAnToan(chiTiet, null);
+    }
+
+    private void ghiLogDangXuatAnToan(String chiTiet, String maCa) {
         try {
             if (tk == null || tk.getTenDangNhap() == null) return;
             if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
                 ConnectDB.getInstance().connect();
             }
-            String maCaDangMoNeuCo = null;
-            if ("BAN_HANG".equals(tk.getQuyen()) && tk.getNhanVien() != null) {
+            String maCaDangMoNeuCo = maCa;
+            if (maCa == null && "BAN_HANG".equals(tk.getQuyen()) && tk.getNhanVien() != null) {
                 try {
                     PhanCongCa caMo =
                             new PhanCongCa_BUS()
@@ -871,9 +883,7 @@ public class MainFrame extends JFrame implements ActionListener {
                             ConnectDB.getInstance().connect();
                         }
                         new TaiKhoan_BUS()
-                                .doiMatKhauLanDauHoacTuDoi(tk.getTenDangNhap(), cu, moi);
-                        tk.setMatKhau(moi);
-                        tk.setLanDauDangNhap(false);
+                                .doiMatKhauLanDauHoacTuDoi(tk, cu, moi);
                         JOptionPane.showMessageDialog(
                                 dlg,
                                 "Đã đổi mật khẩu thành công!",
@@ -996,19 +1006,7 @@ public class MainFrame extends JFrame implements ActionListener {
     }
 
     private static String docThietLap(String key, String macDinh) {
-        java.util.Properties p = new java.util.Properties();
-        java.nio.file.Path file = java.nio.file.Paths.get("config.properties");
-        if (!java.nio.file.Files.exists(file))
-            file = java.nio.file.Paths.get("config.example.properties");
-        if (!java.nio.file.Files.exists(file)) return macDinh;
-        try (java.io.Reader r = java.nio.file.Files.newBufferedReader(file)) {
-            p.load(r);
-        } catch (java.io.IOException e) {
-            e.printStackTrace();
-            return macDinh;
-        }
-        String v = p.getProperty(key, macDinh);
-        return v == null || v.trim().isEmpty() ? macDinh : v.trim();
+        return until.ThietLap.doc(key, macDinh);
     }
 
     private static int docSoThietLap(String key, int macDinh) {

@@ -71,6 +71,19 @@ public class TaiKhoan {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof TaiKhoan)) return false;
+        TaiKhoan that = (TaiKhoan) o;
+        return java.util.Objects.equals(tenDangNhap, that.tenDangNhap);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(tenDangNhap);
+    }
+
+    @Override
     public String toString() {
         return String.valueOf(tenDangNhap);
     }

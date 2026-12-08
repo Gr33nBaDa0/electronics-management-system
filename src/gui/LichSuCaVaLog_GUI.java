@@ -199,7 +199,11 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
                 .addListSelectionListener(
                         e -> {
                             if (!e.getValueIsAdjusting() && laAdmin) {
-                                int idx = tblCa.getSelectedRow();
+                                int viewRow = tblCa.getSelectedRow();
+                                int idx =
+                                        viewRow < 0
+                                                ? -1
+                                                : tblCa.convertRowIndexToModel(viewRow);
                                 boolean caDangMo =
                                         idx >= 0
                                                 && idx < dsCaHienThi.size()
@@ -418,7 +422,8 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
     }
 
     private void moHopThoaiBienBanMenhGia() {
-        int row = tblCa.getSelectedRow();
+        int viewRow = tblCa.getSelectedRow();
+        int row = viewRow < 0 ? -1 : tblCa.convertRowIndexToModel(viewRow);
         if (row < 0 || row >= dsCaHienThi.size()) {
             JOptionPane.showMessageDialog(
                     this,
@@ -626,7 +631,8 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
         if (!laAdmin) {
             return;
         }
-        int row = tblCa.getSelectedRow();
+        int viewRow = tblCa.getSelectedRow();
+        int row = viewRow < 0 ? -1 : tblCa.convertRowIndexToModel(viewRow);
         if (row < 0 || row >= dsCaHienThi.size()) {
             JOptionPane.showMessageDialog(
                     this,
@@ -668,7 +674,7 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
                             + tenQuayHienThi(pc.getMaQuay());
 
             StringBuilder giaiTrinh = new StringBuilder("Quản lý đóng ca cưỡng chế");
-            int[] soToCuoi =
+            int[] soToCuoi = !pc.coGiuKet() ? new int[PhanCongCa.MENH_GIA.length] :
                     DangNhap_GUI.hienHopThoaiKiemDemMenhGia(
                             this,
                             "Đóng ca cưỡng chế (Quản lý) — " + pc.getMaPhanCong(),

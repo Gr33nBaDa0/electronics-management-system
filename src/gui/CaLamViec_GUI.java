@@ -89,15 +89,18 @@ public class CaLamViec_GUI extends JPanel implements ActionListener {
         table.getSelectionModel()
                 .addListSelectionListener(
                         e -> {
-                            int i = table.getSelectedRow();
-                            if (i >= 0 && i < ds.size()) {
-                                CaLamViec c = ds.get(i);
-                                ma.setText(c.getMaCa());
-                                ma.setEditable(false);
-                                ten.setText(c.getTenCa());
-                                batDau.setText(c.getGioBatDau().toString());
-                                ketThuc.setText(c.getGioKetThuc().toString());
-                                them = false;
+                            int viewRow = table.getSelectedRow();
+                            if (viewRow >= 0) {
+                                int i = table.convertRowIndexToModel(viewRow);
+                                if (i >= 0 && i < ds.size()) {
+                                    CaLamViec c = ds.get(i);
+                                    ma.setText(c.getMaCa());
+                                    ma.setEditable(false);
+                                    ten.setText(c.getTenCa());
+                                    batDau.setText(c.getGioBatDau().toString());
+                                    ketThuc.setText(c.getGioKetThuc().toString());
+                                    them = false;
+                                }
                             }
                         });
         ganPhimTat();

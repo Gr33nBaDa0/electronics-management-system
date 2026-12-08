@@ -385,7 +385,7 @@ public class DangNhap_GUI extends JFrame implements ActionListener {
                             JOptionPane.WARNING_MESSAGE);
                     double tienLyThuyetCu = pcBus.tienLyThuyet(caDangMo.getMaPhanCong(), tk);
                     StringBuilder giaiTrinhCu = new StringBuilder();
-                    int[] soToCuoiCaCu =
+                    int[] soToCuoiCaCu = !caDangMo.coGiuKet() ? new int[PhanCongCa.MENH_GIA.length] :
                             hienHopThoaiKiemDemMenhGia(
                                     this,
                                     "Kiểm đếm 9 mệnh giá – Đóng ca cũ ngày "
@@ -432,10 +432,10 @@ public class DangNhap_GUI extends JFrame implements ActionListener {
                 PhanCongCa caHomNay = pcBus.timCaHomNayDeDangNhap(maNV, homNay);
                 if (caHomNay == null) {
                     lblStatus.setForeground(MAU_LOI);
-                    lblStatus.setText("Hôm nay không có ca làm việc!");
+                    lblStatus.setText("Hôm nay bạn không có ca làm việc.");
                     JOptionPane.showMessageDialog(
                             this,
-                            "Hôm nay bạn không có ca làm việc (hoặc các ca hôm nay đã kết thúc)."
+                            "Hôm nay bạn không có ca làm việc nào được phân công (hoặc các ca hôm nay đã đóng)."
                                     + " Chỉ Quản lý mới được đăng nhập khi không có ca!",
                             "Chặn đăng nhập ngoài ca",
                             JOptionPane.WARNING_MESSAGE);
@@ -489,7 +489,7 @@ public class DangNhap_GUI extends JFrame implements ActionListener {
                 }
 
                 // Bật hộp thoại kiểm đếm 9 mệnh giá tiền đầu ca
-                int[] soToDauCa =
+                int[] soToDauCa = !caHomNay.coGiuKet() ? new int[PhanCongCa.MENH_GIA.length] :
                         hienHopThoaiKiemDemMenhGia(
                                 this,
                                 "Bắt đầu ca – Kiểm đếm số tờ 9 mệnh giá tiền đầu ca",
@@ -610,10 +610,8 @@ public class DangNhap_GUI extends JFrame implements ActionListener {
                         return;
                     }
                     try {
-                        tkBus.doiMatKhauLanDauHoacTuDoi(tk.getTenDangNhap(), matKhauCu, moi);
-                        tk.setMatKhau(moi);
-                        tk.setLanDauDangNhap(false);
-                        txtPassword.setText(moi);
+                        tkBus.doiMatKhauLanDauHoacTuDoi(tk, matKhauCu, moi);
+                        txtPassword.setText("");
                         ketQua[0] = true;
                         JOptionPane.showMessageDialog(
                                 dlg,
@@ -665,7 +663,7 @@ public class DangNhap_GUI extends JFrame implements ActionListener {
      * @param tienLyThuyetDoiSoat {@code null} khi mở ca; truyền số tiền lý thuyết khi đóng ca đối
      *     soát
      * @param outGiaiTrinh nhận nội dung giải trình khi đóng ca có chênh lệch
-     * @return mảng {@code int[9]} số tờ ứng với {@link PhanCongCa#MENH_GIA}, hoặc {@code null} nếu
+     * @return mảng {@code int[]} số tờ ứng với {@link PhanCongCa#MENH_GIA}, hoặc {@code null} nếu
      *     bấm Hủy
      */
     public static int[] hienHopThoaiKiemDemMenhGia(
@@ -719,7 +717,7 @@ public class DangNhap_GUI extends JFrame implements ActionListener {
         }
         root.add(pnlDau, BorderLayout.NORTH);
 
-        // Bảng 9 dòng mệnh giá chuẩn VNĐ
+        // Bảng kiểm đếm theo mệnh giá
         int soMenhGia = PhanCongCa.MENH_GIA.length;
         JSpinner[] spinners = new JSpinner[soMenhGia];
         JLabel[] lblThanhTien = new JLabel[soMenhGia];
@@ -788,7 +786,7 @@ public class DangNhap_GUI extends JFrame implements ActionListener {
             dong.add(lblTienDong, taoRanhGioiCot(3, 0.34));
             pnlBang.add(dong);
         }
-        root.add(pnlBang, BorderLayout.CENTER);
+        root.add(new javax.swing.JScrollPane(pnlBang), BorderLayout.CENTER);
 
         // Khối tổng kết & đối soát
         boolean cheDoDoiSoat = (tienLyThuyetDoiSoat != null);
@@ -1022,8 +1020,10 @@ public class DangNhap_GUI extends JFrame implements ActionListener {
                         JComponent.WHEN_IN_FOCUSED_WINDOW);
         dlg.pack();
         int caoToiThieu = cheDoDoiSoat ? 720 : 620;
-        dlg.setSize(new Dimension(Math.max(620, dlg.getWidth()), Math.max(caoToiThieu, dlg.getHeight())));
-        dlg.setMinimumSize(new Dimension(580, caoToiThieu));
+        java.awt.Rectangle manHinh = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        dlg.setSize(Math.min(manHinh.width, Math.max(620, dlg.getWidth())),
+                Math.min(manHinh.height, Math.max(caoToiThieu, dlg.getHeight())));
+        dlg.setMinimumSize(new Dimension(Math.min(580, manHinh.width), Math.min(540, manHinh.height)));
         dlg.setLocationRelativeTo(parent);
         dlg.setVisible(true);
         return ketQua[0];

@@ -129,26 +129,25 @@ public class PhanCongCa_DAO {
             if (ketQua3 == null) {
                 throw new SQLException("Nhân viên không tồn tại.");
             }
-            String sql =
-                    "SELECT COUNT(*) FROM dbo.PhanCongCa p JOIN dbo.CaLamViec a ON a.MaCa=p.MaCa"
-                        + " JOIN dbo.CaLamViec b ON b.MaCa=? WHERE p.MaNhanVien=? AND p.Ngay=? AND"
-                        + " a.GioBatDau<b.GioKetThuc AND a.GioKetThuc>b.GioBatDau";
-            int ketQua7 = 0;
-            try (PreparedStatement stmt3 = con.prepareStatement(sql)) {
-                stmt3.setString(1, ca);
-                stmt3.setString(2, nv);
-                stmt3.setDate(3, Date.valueOf(ngay));
-                try (ResultSet rs2 = stmt3.executeQuery()) {
-                    if (rs2.next()) {
-                        ketQua7 = rs2.getInt(1);
+            String quayChuan = (maQuay == null || maQuay.isBlank()) ? null : maQuay.trim();
+            String sql = "SELECT p.MaNhanVien FROM dbo.PhanCongCa p WITH (UPDLOCK,HOLDLOCK)"
+                    + " JOIN dbo.CaLamViec a ON a.MaCa=p.MaCa JOIN dbo.CaLamViec b ON b.MaCa=?"
+                    + " WHERE p.Ngay=? AND (p.MaNhanVien=? OR p.MaQuay=?)"
+                    + " AND a.GioBatDau<b.GioKetThuc AND a.GioKetThuc>b.GioBatDau";
+            try (PreparedStatement stmt = con.prepareStatement(sql)) {
+                stmt.setString(1, ca);
+                stmt.setDate(2, Date.valueOf(ngay));
+                stmt.setString(3, nv);
+                stmt.setString(4, quayChuan);
+                try (ResultSet rs = stmt.executeQuery()) {
+                    if (rs.next()) {
+                        if (nv.equalsIgnoreCase(rs.getString(1))) {
+                            throw new SQLException("Nhân viên đã có ca trùng giờ.");
+                        }
+                        throw new SQLException("Quầy " + quayChuan + " đã có nhân viên khác trong khung giờ này.");
                     }
                 }
             }
-            if (ketQua7 != 0) {
-                throw new SQLException("Ca đã trùng hoặc chồng giờ với phân công hiện có.");
-            }
-            String quayChuan =
-                    (maQuay == null || maQuay.trim().isEmpty()) ? null : maQuay.trim();
             String sql4 =
                     "INSERT INTO dbo.PhanCongCa(MaPhanCong,MaNhanVien,Ngay,MaCa,MaQuay,GhiChu)"
                             + " VALUES(?,?,?,?,?,?)";
@@ -262,7 +261,7 @@ public class PhanCongCa_DAO {
         return null;
     }
 
-    public void moCaVoiMenhGia(String maPhanCong, int[] soTo9MenhGia, TaiKhoan tk)
+    public void moCaVoiMenhGia(String maPhanCong, int[] soToMenhGia, TaiKhoan tk)
             throws SQLException {
         if (maPhanCong == null || maPhanCong.trim().isEmpty()) {
             throw new SQLException("Mã phân công ca không hợp lệ.");
@@ -344,7 +343,7 @@ public class PhanCongCa_DAO {
                 }
             }
 
-            int[] mangSoTo = (khongGiuKet && soTo9MenhGia == null) ? new int[9] : soTo9MenhGia;
+            int[] mangSoTo = (khongGiuKet && soToMenhGia == null) ? new int[PhanCongCa.MENH_GIA.length] : soToMenhGia;
             String chuoiMenhGia;
             try {
                 chuoiMenhGia = PhanCongCa.taoChuoiMenhGia(mangSoTo);
@@ -356,13 +355,14 @@ public class PhanCongCa_DAO {
             String sqlMo =
                     "UPDATE dbo.PhanCongCa SET TrangThai = N'Đang mở', TienQuyDauCa = ?, "
                             + "MenhGiaDauCa = ?, GioMoCa = SYSDATETIME() "
-                            + "WHERE MaPhanCong = ? AND TrangThai = N'Chưa mở'";
+                            + "WHERE MaPhanCong = ? AND TrangThai = N'Chưa mở' "
+                            + "AND Ngay = CAST(GETDATE() AS date)";
             try (PreparedStatement stmt = con.prepareStatement(sqlMo)) {
                 stmt.setDouble(1, quy);
                 stmt.setString(2, chuoiMenhGia);
                 stmt.setString(3, maPC);
                 if (stmt.executeUpdate() != 1) {
-                    throw new SQLException("Không thể mở ca làm việc.");
+                    throw new SQLException("Chỉ được mở ca được phân công cho ngày hôm nay.");
                 }
             }
 
@@ -374,6 +374,7 @@ public class PhanCongCa_DAO {
                             + ", quỹ đầu ca: "
                             + InHoaDon.tien(quy)
                             + "đ";
+            new NhatKyHeThong_DAO().ghiLog(con, tk.getTenDangNhap(), maPC, "Đăng nhập vào ca", "Đăng nhập và bắt đầu ca");
             new NhatKyHeThong_DAO().ghiLog(con, tk.getTenDangNhap(), maPC, "Mở ca", chiTietLog);
             con.commit();
         } catch (SQLException | RuntimeException e) {
@@ -386,7 +387,7 @@ public class PhanCongCa_DAO {
     }
 
     public void dongCaVoiMenhGia(
-            String maPhanCong, int[] soTo9MenhGia, String giaiTrinh, TaiKhoan tk)
+            String maPhanCong, int[] soToMenhGia, String giaiTrinh, TaiKhoan tk)
             throws SQLException {
         if (maPhanCong == null || maPhanCong.trim().isEmpty()) {
             throw new SQLException("Mã phân công ca không hợp lệ.");
@@ -434,7 +435,7 @@ public class PhanCongCa_DAO {
             }
 
             boolean khongGiuKet = (maQuay == null || maQuay.isBlank());
-            int[] mangSoTo = (khongGiuKet && soTo9MenhGia == null) ? new int[9] : soTo9MenhGia;
+            int[] mangSoTo = (khongGiuKet && soToMenhGia == null) ? new int[PhanCongCa.MENH_GIA.length] : soToMenhGia;
             String chuoiMenhGia;
             try {
                 chuoiMenhGia = PhanCongCa.taoChuoiMenhGia(mangSoTo);
@@ -442,6 +443,7 @@ public class PhanCongCa_DAO {
                 throw new SQLException(ex.getMessage(), ex);
             }
             double thucDem = PhanCongCa.tinhTongTuChuoiMenhGia(chuoiMenhGia);
+            kiemTraDaDoiSoatChi(con, maPC);
             double tienLyThuyet = tienLyThuyet(con, maPC);
 
             String lyDoTrim = giaiTrinh == null ? "" : giaiTrinh.trim();
@@ -613,7 +615,32 @@ public class PhanCongCa_DAO {
         return tienLyThuyet(con, pc);
     }
 
+    static void kiemTraGiuKet(Connection con, String maPC) throws SQLException {
+        String sql = "SELECT 1 FROM dbo.PhanCongCa WHERE MaPhanCong=? AND TrangThai=N'Đang mở' AND NULLIF(LTRIM(RTRIM(MaQuay)), '') IS NOT NULL";
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setString(1, maPC);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (!rs.next()) throw new SQLException("Giao dịch tiền mặt cần có ca đang giữ két.");
+            }
+        }
+    }
+
+    private static void kiemTraDaDoiSoatChi(Connection con, String pc) throws SQLException {
+        String sql = "SELECT TOP (1) MaPhieuDoiTra FROM dbo.PhieuDoiTra"
+                + " WHERE MaPhanCongHoanTien=? AND ChoDoiSoatChi=1";
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setString(1, pc);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) throw new SQLException("Cần đối soát khoản chi của phiếu " + rs.getString(1) + " trước khi đóng ca.");
+            }
+        }
+    }
+
     static double tienLyThuyet(Connection con, String pc) throws SQLException {
+        return tinhTienKet(con, pc, false);
+    }
+
+    static double tinhTienKet(Connection con, String pc, boolean truCaKhoanChoChi) throws SQLException {
         PhanCongCa ca = new PhanCongCa(pc);
         try (PreparedStatement stmt =
                 con.prepareStatement(
@@ -643,7 +670,8 @@ public class PhanCongCa_DAO {
         query =
                 "SELECT p.MaPhieuDoiTra FROM dbo.PhieuDoiTra p"
                     + " JOIN dbo.HoaDon h ON h.MaHoaDon=p.MaHoaDonGoc WHERE p.MaPhanCongHoanTien=?"
-                    + " AND p.TrangThai=N'Hoàn tất' AND h.HinhThucThanhToan=N'Tiền mặt'";
+                    + " AND p.TrangThai=N'Hoàn tất' AND h.HinhThucThanhToan=N'Tiền mặt'"
+                    + (truCaKhoanChoChi ? "" : " AND p.ChoDoiSoatChi=0");
         try (PreparedStatement stmt = con.prepareStatement(query)) {
             stmt.setString(1, pc);
             try (ResultSet rs = stmt.executeQuery()) {
@@ -656,57 +684,6 @@ public class PhanCongCa_DAO {
         }
         return ca.getTienMatLyThuyet(
                 ca.getTongThuTienMat(tienThu), ca.getTongHoanTienMat(tienHoan));
-    }
-
-    public void dongCa(String id, double dem, String lyDo, TaiKhoan tk) throws SQLException {
-        Connection con = ConnectDB.getConnection();
-        boolean tuDongCommitCu = con.getAutoCommit();
-        int mucCoLapCu = con.getTransactionIsolation();
-        con.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
-        con.setAutoCommit(false);
-        try {
-            new TaiKhoan_DAO().kiemTraQuyen(tk, false);
-            String sql =
-                    "SELECT MaNhanVien FROM dbo.PhanCongCa WITH (UPDLOCK,HOLDLOCK) WHERE"
-                            + " MaPhanCong=? AND TrangThai=N'Đang mở'";
-            String ketQua3 = null;
-            try (PreparedStatement stmt = con.prepareStatement(sql)) {
-                stmt.setString(1, id);
-                try (ResultSet rs = stmt.executeQuery()) {
-                    if (rs.next()) {
-                        ketQua3 = rs.getString(1);
-                    }
-                }
-            }
-            String nv = ketQua3;
-            if (!(tk.getNhanVien().getMaNhanVien().equals(nv))) {
-                throw new SQLException("Chỉ đóng ca đang mở của mình.");
-            }
-            if (!Double.isFinite(dem) || dem < 0) {
-                throw new SQLException("Tiền thực đếm không được âm.");
-            }
-            double lt = tienLyThuyet(con, id);
-            if (InHoaDon.soSanhTien(dem, lt) != 0 && (lyDo == null || lyDo.trim().isEmpty())) {
-                throw new SQLException("Có chênh lệch, cần nhập giải trình.");
-            }
-            String sql2 =
-                    "UPDATE dbo.PhanCongCa SET"
-                        + " TienMatThucDem=?,GhiChu=?,GioDongCa=SYSDATETIME(),TrangThai=N'Đã đóng'"
-                        + " WHERE MaPhanCong=?";
-            try (PreparedStatement stmt3 = con.prepareStatement(sql2)) {
-                stmt3.setDouble(1, dem);
-                stmt3.setString(2, lyDo);
-                stmt3.setString(3, id);
-                stmt3.executeUpdate();
-            }
-            con.commit();
-        } catch (SQLException | RuntimeException e) {
-            con.rollback();
-            throw e;
-        } finally {
-            con.setAutoCommit(tuDongCommitCu);
-            con.setTransactionIsolation(mucCoLapCu);
-        }
     }
 
     public String layMaCaDangMo(Connection con, TaiKhoan taiKhoan) throws SQLException {

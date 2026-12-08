@@ -404,7 +404,9 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
                 }
                 double tienHoan = p.getTongTienHoan(tienDongHoan);
                 String anhHuongKet;
-                if ("Tiền mặt".equals(htGoc)) {
+                if (p.isChoDoiSoatChi()) {
+                    anhHuongKet = "0 đ (chờ xác nhận chi)";
+                } else if ("Tiền mặt".equals(htGoc)) {
                     dsHoanTM.add(Double.valueOf(tienHoan));
                     soPhieuHoanTM++;
                     anhHuongKet = "-" + dinhDangTienViet(tienHoan) + " đ";
@@ -418,7 +420,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
                             "Hoàn đổi trả",
                             p.getMaPhieuDoiTra(),
                             htGoc.isEmpty() ? "—" : ("Theo HĐ " + htGoc),
-                            p.getTrangThai(),
+                            p.isChoDoiSoatChi() ? "Chờ đối soát chi" : p.getTrangThai(),
                             dinhDangTienViet(tienHoan) + " đ",
                             anhHuongKet
                         };
@@ -463,7 +465,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
 
             lblHoanTienMat.setText(dinhDangTienViet(hoanTM) + " đ");
             lblHoanTienMat.setForeground(hoanTM > 0 ? ERROR : TEXT);
-            lblMoTaHoanTM.setText(soPhieuHoanTM + " phiếu hoàn tiền mặt hoàn tất");
+            lblMoTaHoanTM.setText(soPhieuHoanTM + " phiếu đã chi tiền mặt");
 
             lblTienLyThuyet.setText(dinhDangTienViet(lyThuyet) + " đ");
             lblTienLyThuyet.setForeground(lyThuyet < 0 ? ERROR : PRIMARY_DARK);
@@ -572,7 +574,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
                             + " đ";
 
             StringBuilder giaiTrinh = new StringBuilder();
-            int[] soToCuoiCa =
+            int[] soToCuoiCa = !caDangMo.coGiuKet() ? new int[PhanCongCa.MENH_GIA.length] :
                     DangNhap_GUI.hienHopThoaiKiemDemMenhGia(
                             this,
                             "Kết ca & Kiểm đếm 9 mệnh giá cuối ca",
@@ -583,19 +585,20 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
                 return;
             }
 
+            String maCaVuaDong = caDangMo.getMaPhanCong();
             pcBus.dongCaVoiMenhGia(
-                    caDangMo.getMaPhanCong(), soToCuoiCa, giaiTrinh.toString(), tk);
+                    maCaVuaDong, soToCuoiCa, giaiTrinh.toString(), tk);
 
             JOptionPane.showMessageDialog(
                     this,
                     "Đã đối soát và đóng ca ("
-                            + caDangMo.getMaPhanCong()
+                            + maCaVuaDong
                             + ") thành công!\nHệ thống sẽ đăng xuất về màn hình Đăng nhập.",
                     "Kết ca thành công",
                     JOptionPane.INFORMATION_MESSAGE);
 
             if (main != null) {
-                main.dangXuatSauKetCa();
+                main.dangXuatSauKetCa(maCaVuaDong);
             } else {
                 java.awt.Window win = javax.swing.SwingUtilities.getWindowAncestor(this);
                 if (win != null) {

@@ -76,6 +76,19 @@ public class NhatKyHeThong {
     }
 
     @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof NhatKyHeThong)) return false;
+        NhatKyHeThong that = (NhatKyHeThong) o;
+        return maLog == that.maLog;
+    }
+
+    @Override
+    public int hashCode() {
+        return Long.hashCode(maLog);
+    }
+
+    @Override
     public String toString() {
         return maLog + " - " + tenDangNhap + " - " + hanhDong;
     }

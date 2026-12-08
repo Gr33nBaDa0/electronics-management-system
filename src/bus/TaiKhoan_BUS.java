@@ -66,14 +66,14 @@ public class TaiKhoan_BUS {
     }
 
     public void doiMatKhauLanDauHoacTuDoi(
-            String tenDangNhap, String matKhauCu, String matKhauMoi) throws SQLException {
+            TaiKhoan taiKhoan, String matKhauCu, String matKhauMoi) throws SQLException {
         if (matKhauMoi == null || matKhauMoi.trim().length() < 6) {
             throw new SQLException("Mật khẩu mới phải có tối thiểu 6 ký tự.");
         }
         if (matKhauCu != null && matKhauCu.equals(matKhauMoi)) {
             throw new SQLException("Mật khẩu mới phải khác mật khẩu hiện tại.");
         }
-        dao.doiMatKhauLanDauHoacTuDoi(tenDangNhap, matKhauCu, matKhauMoi);
+        dao.doiMatKhauLanDauHoacTuDoi(taiKhoan, matKhauCu, matKhauMoi);
     }
 
     public void capLaiMatKhauMacDinh(
