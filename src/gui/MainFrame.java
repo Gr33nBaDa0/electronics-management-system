@@ -1,7 +1,5 @@
 package gui;
 
-import connectDB.ConnectDB;
-
 import bus.NhatKyHeThong_BUS;
 import bus.PhanCongCa_BUS;
 import bus.SaoLuu_BUS;
@@ -18,18 +16,23 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.sql.SQLException;
@@ -58,15 +61,17 @@ import javax.swing.KeyStroke;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
+import javax.swing.plaf.basic.BasicScrollBarUI;
 
 public class MainFrame extends JFrame implements ActionListener {
     private static final long serialVersionUID = 1L;
 
-    // Màu và font đặt ở đầu lớp; navi sử dụng chính xác #1B5E20.
+    // Màu và font đặt ở đầu lớp; navi sử dụng tông xanh rừng sâu chuyển sắc.
     private static final Color MAU_NAVI = GiaoDien.DARK;
+    private static final Color MAU_NAVI_TREN = new Color(0x123E17);
     private static final Color MAU_CHU_NAVI = GiaoDien.MENU_TEXT;
     private static final Color MAU_NHAN_NAVI = GiaoDien.MENU_MUTED;
-    private static final Font FONT_THUONG_HIEU = GiaoDien.phong(Font.BOLD, 24);
+    private static final Font FONT_THUONG_HIEU = GiaoDien.phong(Font.BOLD, 22);
 
     private final TaiKhoan tk;
     private final JPanel noiDung = new JPanel(new CardLayout());
@@ -79,38 +84,38 @@ public class MainFrame extends JFrame implements ActionListener {
     private BanHang_GUI pos;
     private javax.swing.Timer backup, dongHo, lamMoi;
 
-    // Menu riêng cho BAN_HANG: {nhãn, gợi ý phím, KeyStroke}
+    // Menu riêng cho BAN_HANG: sắp xếp tuần tự theo quy trình ca & bán hàng (Ctrl+1 → Ctrl+9)
     private static final String[][] NHOM_NV_CA_VA_BAN_HANG = {
-        {"Ca hiện tại", "Ctrl+8", "ctrl 8"},
-        {"Bán hàng POS", "Ctrl+1", "ctrl 1"},
-        {"Tra cứu tư vấn", "Ctrl+F2", "ctrl F2"},
-        {"Hóa đơn", "Ctrl+2", "ctrl 2"}
+        {"Ca hiện tại", "Ctrl+1", "ctrl 1"},
+        {"Bán hàng POS", "Ctrl+2", "ctrl 2"},
+        {"Tra cứu tư vấn", "Ctrl+3", "ctrl 3"},
+        {"Hóa đơn", "Ctrl+4", "ctrl 4"}
     };
     private static final String[][] NHOM_NV_KHACH_VA_NGHIEP_VU = {
-        {"Khách hàng", "Ctrl+4", "ctrl 4"},
-        {"Đổi trả", "Ctrl+3", "ctrl 3"},
-        {"Phiếu nhập hàng", "Ctrl+6", "ctrl 6"},
-        {"Báo cáo cá nhân", "Ctrl+B", "ctrl B"},
-        {"Lịch sử ca & Log", "Alt+L", "alt L"}
+        {"Khách hàng", "Ctrl+5", "ctrl 5"},
+        {"Đổi trả", "Ctrl+6", "ctrl 6"},
+        {"Phiếu nhập hàng", "Ctrl+7", "ctrl 7"},
+        {"Báo cáo cá nhân", "Ctrl+8", "ctrl 8"},
+        {"Lịch sử ca & Log", "Ctrl+9", "ctrl 9"}
     };
 
-    // Menu riêng cho ADMIN (Quản lý không đứng bán POS hay giữ ca thu ngân)
+    // Menu riêng cho ADMIN: sắp xếp tuần tự từ trên xuống (Ctrl+1 → Ctrl+0, Alt+1, Ctrl+B, Ctrl+G)
     private static final String[][] NHOM_ADMIN_HANG_VA_KHO = {
-        {"Sản phẩm", "Ctrl+5", "ctrl 5"},
-        {"Phiếu nhập hàng", "Ctrl+6", "ctrl 6"},
+        {"Sản phẩm", "Ctrl+1", "ctrl 1"},
+        {"Phiếu nhập hàng", "Ctrl+2", "ctrl 2"},
         {"Đổi trả", "Ctrl+3", "ctrl 3"},
-        {"Hóa đơn", "Ctrl+2", "ctrl 2"},
-        {"Khách hàng", "Ctrl+4", "ctrl 4"},
-        {"Khuyến mãi", "Ctrl+7", "ctrl 7"},
-        {"Tra cứu tư vấn", "Ctrl+F2", "ctrl F2"}
+        {"Hóa đơn", "Ctrl+4", "ctrl 4"},
+        {"Khách hàng", "Ctrl+5", "ctrl 5"},
+        {"Khuyến mãi", "Ctrl+6", "ctrl 6"},
+        {"Tra cứu tư vấn", "Ctrl+7", "ctrl 7"}
     };
     private static final String[][] NHOM_ADMIN_VAN_HANH_CA = {
         {"Phân công ca", "Ctrl+8", "ctrl 8"},
         {"Danh mục ca", "Ctrl+9", "ctrl 9"},
-        {"Lịch sử ca & Log", "Alt+L", "alt L"}
+        {"Lịch sử ca & Log", "Ctrl+0", "ctrl 0"}
     };
     private static final String[][] NHOM_ADMIN_QUAN_TRI = {
-        {"Nhân viên / tài khoản", "Ctrl+0", "ctrl 0"},
+        {"Nhân viên / tài khoản", "Alt+1", "alt 1"},
         {"Báo cáo", "Ctrl+B", "ctrl B"},
         {"Sao lưu / thiết lập", "Ctrl+G", "ctrl G"}
     };
@@ -131,6 +136,10 @@ public class MainFrame extends JFrame implements ActionListener {
         this.tk = tk;
         GiaoDien.apDung();
         setTitle("GreenSmart — " + tk.getNhanVien().getHoTen());
+        java.awt.Image iconApp = GiaoDien.logoImage(64);
+        if (iconApp != null) {
+            setIconImage(iconApp);
+        }
         Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
         Insets edges = Toolkit.getDefaultToolkit().getScreenInsets(getGraphicsConfiguration());
         int width = screen.width - edges.left - edges.right;
@@ -159,10 +168,16 @@ public class MainFrame extends JFrame implements ActionListener {
                 new WindowAdapter() {
                     @Override
                     public void windowClosing(WindowEvent e) {
+                        if (chanThoatKhiConCaMo("đóng ứng dụng")) {
+                            return;
+                        }
                         if (xacNhan(MainFrame.this, "Thoát ứng dụng? Giỏ chưa lưu sẽ mất.")) {
                             ghiLogDangXuatAnToan("Người dùng đóng cửa sổ ứng dụng");
+                            new TaiKhoan_BUS().dangXuat(tk);
                             dungBackup();
                             if (dongHo != null) dongHo.stop();
+                            if (lamMoi != null) lamMoi.stop();
+                            SaoLuu_BUS.dongKetNoiCSDL();
                             dispose();
                         }
                     }
@@ -186,27 +201,38 @@ public class MainFrame extends JFrame implements ActionListener {
     // ===== Thanh menu bên trái =====
     private JPanel taoThanhMenu() {
         boolean admin = "ADMIN".equals(tk.getQuyen());
-        JPanel navi = new JPanel(new BorderLayout());
-        navi.setBackground(MAU_NAVI);
-        navi.setPreferredSize(new Dimension(262, 680));
+        JPanel navi =
+                new JPanel(new BorderLayout()) {
+                    @Override
+                    protected void paintComponent(Graphics g0) {
+                        Graphics2D g = (Graphics2D) g0.create();
+                        GradientPaint gp =
+                                new GradientPaint(
+                                        0, 0, MAU_NAVI_TREN, 0, getHeight(), MAU_NAVI);
+                        g.setPaint(gp);
+                        g.fillRect(0, 0, getWidth(), getHeight());
+                        g.dispose();
+                    }
+                };
+        navi.setOpaque(false);
+        navi.setPreferredSize(new Dimension(276, 680));
 
         JPanel dau = new JPanel();
         dau.setLayout(new BoxLayout(dau, BoxLayout.Y_AXIS));
-        dau.setBackground(MAU_NAVI);
-        dau.setBorder(BorderFactory.createEmptyBorder(11, 12, 4, 12));
+        dau.setOpaque(false);
+        dau.setBorder(BorderFactory.createEmptyBorder(12, 12, 6, 12));
 
-        JLabel la = new JLabel(GiaoDien.logo(32), SwingConstants.CENTER);
-        la.setOpaque(true);
-        la.setBackground(GiaoDien.SURFACE);
-        la.setPreferredSize(new Dimension(40, 40));
+        JLabel la = new JLabel(GiaoDien.logo(42), SwingConstants.CENTER);
+        la.setOpaque(false);
+        la.setPreferredSize(new Dimension(44, 44));
 
         JLabel logo = new JLabel("GreenSmart");
         logo.setForeground(Color.WHITE);
         logo.setFont(FONT_THUONG_HIEU);
 
-        JLabel khau = new JLabel("QUẢN LÝ ĐIỆN MÁY");
-        khau.setFont(GiaoDien.phong(Font.PLAIN, 10));
-        khau.setForeground(MAU_NHAN_NAVI);
+        JLabel khau = new JLabel("SIÊU THỊ ĐIỆN MÁY");
+        khau.setFont(GiaoDien.phong(Font.BOLD, 10));
+        khau.setForeground(new Color(0xA7F3D0));
 
         JPanel chu = new JPanel(new GridLayout(2, 1));
         chu.setOpaque(false);
@@ -218,9 +244,9 @@ public class MainFrame extends JFrame implements ActionListener {
         thuongHieu.add(la, BorderLayout.WEST);
         thuongHieu.add(chu, BorderLayout.CENTER);
         thuongHieu.setAlignmentX(Component.LEFT_ALIGNMENT);
-        thuongHieu.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        thuongHieu.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
         dau.add(thuongHieu);
-        dau.add(Box.createVerticalStrut(8));
+        dau.add(Box.createVerticalStrut(10));
 
         GiaoDien.NutMenu trangChu = new GiaoDien.NutMenu("Dashboard", "Alt+Home");
         trangChu.setActionCommand("Chào");
@@ -232,8 +258,8 @@ public class MainFrame extends JFrame implements ActionListener {
 
         JPanel m = new JPanel();
         m.setLayout(new BoxLayout(m, BoxLayout.Y_AXIS));
-        m.setBackground(MAU_NAVI);
-        m.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
+        m.setOpaque(false);
+        m.setBorder(BorderFactory.createEmptyBorder(2, 12, 4, 12));
         if (admin) {
             themNhom(m, "QUẢN LÝ HÀNG & KHO", NHOM_ADMIN_HANG_VA_KHO);
             themNhom(m, "VẬN HÀNH CA", NHOM_ADMIN_VAN_HANH_CA);
@@ -245,41 +271,108 @@ public class MainFrame extends JFrame implements ActionListener {
 
         JScrollPane sp = new JScrollPane(m);
         sp.setBorder(null);
-        sp.setBackground(MAU_NAVI);
-        sp.getViewport().setBackground(MAU_NAVI);
+        sp.setOpaque(false);
+        sp.getViewport().setOpaque(false);
         sp.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         sp.getVerticalScrollBar().setUnitIncrement(24);
+        sp.getVerticalScrollBar().setOpaque(false);
+        sp.getVerticalScrollBar().setPreferredSize(new Dimension(6, 0));
+        sp.getVerticalScrollBar()
+                .setUI(
+                        new BasicScrollBarUI() {
+                            @Override
+                            protected JButton createDecreaseButton(int orientation) {
+                                return new JButton() {
+                                    @Override
+                                    public Dimension getPreferredSize() {
+                                        return new Dimension(0, 0);
+                                    }
+                                };
+                            }
+
+                            @Override
+                            protected JButton createIncreaseButton(int orientation) {
+                                return new JButton() {
+                                    @Override
+                                    public Dimension getPreferredSize() {
+                                        return new Dimension(0, 0);
+                                    }
+                                };
+                            }
+
+                            @Override
+                            protected void paintTrack(
+                                    Graphics g, JComponent c, Rectangle trackBounds) {
+                                // Để nền gradient thanh menu xuyên qua tự nhiên
+                            }
+
+                            @Override
+                            protected void paintThumb(
+                                    Graphics g0, JComponent c, Rectangle r) {
+                                if (r.isEmpty()) return;
+                                Graphics2D g = (Graphics2D) g0.create();
+                                g.setRenderingHint(
+                                        RenderingHints.KEY_ANTIALIASING,
+                                        RenderingHints.VALUE_ANTIALIAS_ON);
+                                g.setColor(new Color(255, 255, 255, isThumbRollover() ? 115 : 65));
+                                g.fillRoundRect(r.x + 1, r.y + 2, r.width - 2, r.height - 4, 6, 6);
+                                g.dispose();
+                            }
+                        });
         navi.add(sp, BorderLayout.CENTER);
 
         JPanel cuoi = new JPanel();
         cuoi.setLayout(new BoxLayout(cuoi, BoxLayout.Y_AXIS));
-        cuoi.setBackground(MAU_NAVI);
-        cuoi.setBorder(BorderFactory.createEmptyBorder(4, 12, 10, 12));
+        cuoi.setOpaque(false);
+        cuoi.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(255, 255, 255, 28)),
+                        BorderFactory.createEmptyBorder(6, 12, 10, 12)));
+        JPanel hangHoTro = new JPanel(new GridLayout(1, 2, 6, 0));
+        hangHoTro.setOpaque(false);
+        hangHoTro.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        hangHoTro.setAlignmentX(Component.LEFT_ALIGNMENT);
+
         GiaoDien.NutMenu troGiup = new GiaoDien.NutMenu("Trợ giúp", "F1");
         troGiup.setActionCommand("Trợ giúp");
         troGiup.addActionListener(this);
+        troGiup.setFont(GiaoDien.phong(Font.PLAIN, 12));
+        troGiup.setPreferredSize(new Dimension(118, 34));
+        troGiup.setMinimumSize(new Dimension(96, 34));
         menu.add(new Object[] {"Trợ giúp", troGiup});
-        cuoi.add(troGiup);
-        cuoi.add(Box.createVerticalStrut(5));
-        cuoi.add(taoTheNguoiDung());
+
+        GiaoDien.NutMenu veChungToi = new GiaoDien.NutMenu("Về chúng tôi", "");
+        veChungToi.setActionCommand("Về chúng tôi");
+        veChungToi.addActionListener(this);
+        veChungToi.setFont(GiaoDien.phong(Font.PLAIN, 12));
+        veChungToi.setPreferredSize(new Dimension(118, 34));
+        veChungToi.setMinimumSize(new Dimension(96, 34));
+        veChungToi.setToolTipText("Về chúng tôi — Giới thiệu GreenSmart & Nhóm 12");
+        menu.add(new Object[] {"Về chúng tôi", veChungToi});
+
+        hangHoTro.add(troGiup);
+        hangHoTro.add(veChungToi);
+        cuoi.add(hangHoTro);
         cuoi.add(Box.createVerticalStrut(6));
+        cuoi.add(taoTheNguoiDung());
+        cuoi.add(Box.createVerticalStrut(7));
 
         JPanel hangCuoi = new JPanel(new GridLayout(1, 2, 6, 0));
         hangCuoi.setOpaque(false);
         for (String[] cap :
                 new String[][] {
-                    {"Đổi mật khẩu", "Đổi MK"}, {"Đăng xuất", "Đăng xuất"}
+                    {"Đổi mật khẩu", "Đổi mật khẩu"}, {"Đăng xuất", "Đăng xuất"}
                 }) {
             JButton nut = GiaoDien.nut(cap[1]);
             nut.setActionCommand(cap[0]);
             nut.addActionListener(this);
-            nut.setPreferredSize(new Dimension(114, 32));
+            nut.setPreferredSize(new Dimension(118, 34));
             nut.setFont(GiaoDien.phong(Font.BOLD, 12));
             nut.setToolTipText(
                     cap[0] + ("Đăng xuất".equals(cap[0]) ? " (Ctrl+L)" : " (Ctrl+Shift+P)"));
             hangCuoi.add(nut);
         }
-        hangCuoi.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        hangCuoi.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
         hangCuoi.setAlignmentX(Component.LEFT_ALIGNMENT);
         cuoi.add(hangCuoi);
         navi.add(cuoi, BorderLayout.SOUTH);
@@ -288,9 +381,13 @@ public class MainFrame extends JFrame implements ActionListener {
 
     private void themNhom(JPanel m, String tieuDe, String[][] muc) {
         JLabel l = new JLabel(tieuDe);
-        l.setFont(GiaoDien.phong(Font.BOLD, 11));
-        l.setForeground(MAU_NHAN_NAVI);
-        l.setBorder(BorderFactory.createEmptyBorder(7, 8, 2, 0));
+        l.setFont(GiaoDien.phong(Font.BOLD, 10));
+        l.setForeground(new Color(0x9AD1A0));
+        l.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(255, 255, 255, 22)),
+                        BorderFactory.createEmptyBorder(8, 8, 3, 0)));
+        l.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
         l.setAlignmentX(Component.LEFT_ALIGNMENT);
         m.add(l);
         for (String[] a : muc) {
@@ -350,12 +447,25 @@ public class MainFrame extends JFrame implements ActionListener {
         chu2.setOpaque(false);
         chu2.add(hoTen);
         chu2.add(vaiTro);
-        JPanel the = new JPanel(new BorderLayout(10, 0));
-        the.setBackground(GiaoDien.DARK_HOVER);
-        the.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+        JPanel the =
+                new JPanel(new BorderLayout(10, 0)) {
+                    @Override
+                    protected void paintComponent(Graphics g0) {
+                        Graphics2D g = (Graphics2D) g0.create();
+                        g.setRenderingHint(
+                                RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g.setColor(new Color(255, 255, 255, 24));
+                        g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+                        g.setColor(new Color(255, 255, 255, 42));
+                        g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+                        g.dispose();
+                    }
+                };
+        the.setOpaque(false);
+        the.setBorder(BorderFactory.createEmptyBorder(7, 10, 7, 10));
         the.add(avatar, BorderLayout.WEST);
         the.add(chu2, BorderLayout.CENTER);
-        the.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
+        the.setMaximumSize(new Dimension(Integer.MAX_VALUE, 52));
         the.setAlignmentX(Component.LEFT_ALIGNMENT);
         return the;
     }
@@ -367,28 +477,63 @@ public class MainFrame extends JFrame implements ActionListener {
         p.setBorder(
                 BorderFactory.createCompoundBorder(
                         BorderFactory.createMatteBorder(0, 0, 1, 0, GiaoDien.BORDER),
-                        BorderFactory.createEmptyBorder(10, 20, 10, 20)));
-        lblTrang.setFont(GiaoDien.phong(Font.BOLD, 18));
-        lblTrang.setForeground(GiaoDien.PRIMARY_DARK);
-        lblGio.setForeground(GiaoDien.MUTED);
+                        BorderFactory.createEmptyBorder(11, 20, 11, 20)));
 
-        JPanel phaiTieuDe = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 0));
+        JPanel traiTieuDe = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        traiTieuDe.setOpaque(false);
+        JPanel vachNhan =
+                new JPanel() {
+                    @Override
+                    protected void paintComponent(Graphics g0) {
+                        Graphics2D g = (Graphics2D) g0.create();
+                        g.setRenderingHint(
+                                RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g.setColor(GiaoDien.PRIMARY);
+                        g.fillRoundRect(0, 0, getWidth(), getHeight(), 4, 4);
+                        g.dispose();
+                    }
+                };
+        vachNhan.setOpaque(false);
+        vachNhan.setPreferredSize(new Dimension(4, 22));
+        lblTrang.setFont(GiaoDien.phong(Font.BOLD, 19));
+        lblTrang.setForeground(GiaoDien.PRIMARY_DARK);
+        lblTrang.setBorder(new EmptyBorder(0, 10, 0, 0));
+        traiTieuDe.add(vachNhan);
+        traiTieuDe.add(lblTrang);
+
+        lblGio.setFont(GiaoDien.phong(Font.BOLD, 12));
+        lblGio.setForeground(GiaoDien.TEXT);
+        lblGio.setOpaque(true);
+        lblGio.setBackground(GiaoDien.FORM_BACKGROUND);
+        lblGio.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(GiaoDien.BORDER),
+                        new EmptyBorder(5, 12, 5, 12)));
+
+        JButton btnPhimTat = GiaoDien.nut("Phím tắt (Shift+F1)");
+        btnPhimTat.setFont(GiaoDien.phong(Font.BOLD, 12));
+        btnPhimTat.setPreferredSize(new Dimension(142, 30));
+        btnPhimTat.setToolTipText("Mở bảng tra cứu nhanh toàn bộ phím tắt (Shift+F1)");
+        btnPhimTat.addActionListener(e -> hienPhimTat());
+
+        JPanel phaiTieuDe = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         phaiTieuDe.setOpaque(false);
         if ("BAN_HANG".equals(tk.getQuyen())) {
             lblTrangThaiCa.setOpaque(true);
             lblTrangThaiCa.setBackground(GiaoDien.PRIMARY_SOFT);
             lblTrangThaiCa.setForeground(GiaoDien.PRIMARY_DARK);
-            lblTrangThaiCa.setFont(GiaoDien.phong(Font.BOLD, 13));
+            lblTrangThaiCa.setFont(GiaoDien.phong(Font.BOLD, 12));
             lblTrangThaiCa.setBorder(
                     BorderFactory.createCompoundBorder(
-                            BorderFactory.createLineBorder(GiaoDien.BORDER),
-                            new EmptyBorder(4, 12, 4, 12)));
+                            BorderFactory.createLineBorder(GiaoDien.PRIMARY),
+                            new EmptyBorder(5, 12, 5, 12)));
             capNhatNhanCaHienTai();
             phaiTieuDe.add(lblTrangThaiCa);
         }
+        phaiTieuDe.add(btnPhimTat);
         phaiTieuDe.add(lblGio);
 
-        p.add(lblTrang, BorderLayout.WEST);
+        p.add(traiTieuDe, BorderLayout.WEST);
         p.add(phaiTieuDe, BorderLayout.EAST);
         return p;
     }
@@ -398,7 +543,7 @@ public class MainFrame extends JFrame implements ActionListener {
             return;
         }
         try {
-            if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
+            if (!SaoLuu_BUS.daKetNoiCSDL()) {
                 lblTrangThaiCa.setText("Ca trực: Chưa kết nối CSDL");
                 return;
             }
@@ -436,22 +581,24 @@ public class MainFrame extends JFrame implements ActionListener {
                         BorderFactory.createMatteBorder(1, 0, 0, 0, GiaoDien.BORDER),
                         BorderFactory.createEmptyBorder(5, 20, 5, 20)));
         lblKetNoi.setFont(GiaoDien.phong(Font.PLAIN, 12));
-        JLabel goiY = new JLabel("F1: Trợ giúp · Shift+F1: phím tắt");
-        goiY.setFont(GiaoDien.phong(Font.PLAIN, 12));
-        goiY.setForeground(GiaoDien.MUTED);
+        JLabel lblPhimTat = GiaoDien.nhan("Shift+F1: Phím tắt", 12, false, GiaoDien.MUTED);
+        lblPhimTat.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        lblPhimTat.setToolTipText("Nhấn Shift+F1 hoặc bấm vào đây để xem bảng phím tắt");
+        lblPhimTat.addMouseListener(
+                new MouseAdapter() {
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        hienPhimTat();
+                    }
+                });
         p.add(lblKetNoi, BorderLayout.WEST);
-        p.add(goiY, BorderLayout.EAST);
+        p.add(lblPhimTat, BorderLayout.EAST);
         capNhatTrangThai();
         return p;
     }
 
     private void capNhatTrangThai() {
-        boolean noi;
-        try {
-            noi = ConnectDB.con != null && !ConnectDB.con.isClosed();
-        } catch (SQLException e) {
-            noi = false;
-        }
+        boolean noi = SaoLuu_BUS.daKetNoiCSDL();
         lblKetNoi.setText(noi ? "●  Đã kết nối SQL Server" : "●  Chưa kết nối SQL Server");
         lblKetNoi.setForeground(noi ? GiaoDien.SUCCESS : GiaoDien.ERROR);
         lblGio.setText(
@@ -508,27 +655,27 @@ public class MainFrame extends JFrame implements ActionListener {
         JTextArea t =
                 new JTextArea(
                         GiaoDien.lietKe(
-                                "CHUYỂN MÀN HÌNH THEO VAI TRÒ",
-                                "  Nhân viên (BAN_HANG):",
-                                "    Ctrl+8 Ca hiện tại          Ctrl+1 Bán hàng POS     Ctrl+2"
-                                        + " Hóa đơn",
-                                "    Ctrl+F2 Tra cứu tư vấn      Ctrl+4 Khách hàng",
-                                "    Ctrl+3 Đổi trả              Ctrl+6 Phiếu nhập       Ctrl+B"
-                                        + " Báo cáo cá nhân",
-                                "    Alt+L Lịch sử ca & Log",
-                                "  Quản lý (ADMIN):",
-                                "    Ctrl+5 Sản phẩm             Ctrl+6 Phiếu nhập       Ctrl+3"
+                                "CHUYỂN MÀN HÌNH THEO THỨ TỰ MENU",
+                                "  Nhân viên bán hàng (Ctrl+1 → Ctrl+9):",
+                                "    Ctrl+1 Ca hiện tại          Ctrl+2 Bán hàng POS     Ctrl+3"
+                                        + " Tra cứu tư vấn",
+                                "    Ctrl+4 Hóa đơn              Ctrl+5 Khách hàng       Ctrl+6"
                                         + " Đổi trả",
-                                "    Ctrl+2 Hóa đơn              Ctrl+4 Khách hàng       Ctrl+7"
+                                "    Ctrl+7 Phiếu nhập hàng      Ctrl+8 Báo cáo cá nhân  Ctrl+9"
+                                        + " Lịch sử ca & Log",
+                                "  Quản lý (Ctrl+1 → Ctrl+0, Alt+1, Ctrl+B, Ctrl+G):",
+                                "    Ctrl+1 Sản phẩm             Ctrl+2 Phiếu nhập hàng  Ctrl+3"
+                                        + " Đổi trả",
+                                "    Ctrl+4 Hóa đơn              Ctrl+5 Khách hàng       Ctrl+6"
                                         + " Khuyến mãi",
-                                "    Ctrl+F2 Tra cứu tư vấn      Ctrl+8 Phân công ca     Ctrl+9"
+                                "    Ctrl+7 Tra cứu tư vấn       Ctrl+8 Phân công ca     Ctrl+9"
                                         + " Danh mục ca",
-                                "    Alt+L Lịch sử ca & Log      Ctrl+0 Nhân viên/TK     Ctrl+B"
-                                        + " Báo cáo",
-                                "    Ctrl+G Sao lưu/thiết lập",
+                                "    Ctrl+0 Lịch sử ca & Log     Alt+1  Nhân viên / tài khoản",
+                                "    Ctrl+B Báo cáo              Ctrl+G Sao lưu / thiết lập",
                                 "  Chung:",
-                                "    Alt+Home Dashboard          Ctrl+L Đăng xuất"
-                                        + "        Ctrl+Shift+P Đổi mật khẩu",
+                                "    Alt+Home Dashboard          F1 Trợ giúp             Shift+F1"
+                                        + " Phím tắt",
+                                "    Ctrl+Shift+P Đổi mật khẩu   Ctrl+L Đăng xuất",
                                 "",
                                 "TRONG MÀN HÌNH DANH MỤC",
                                 "  Ctrl+N Tạo mới   Ctrl+S Lưu   Ctrl+D Xóa   F5 Tải lại   Ctrl+F"
@@ -546,6 +693,11 @@ public class MainFrame extends JFrame implements ActionListener {
     }
 
     // ===== Sao lưu tự động =====
+    public void capNhatLichSaoLuu() {
+        dungBackup();
+        batBackup();
+    }
+
     private void batBackup() {
         int n = docSoThietLap("backup.minutes", 0);
         if (n <= 0 || n > 10080 || !"ADMIN".equals(tk.getQuyen())) return;
@@ -553,25 +705,31 @@ public class MainFrame extends JFrame implements ActionListener {
                 new javax.swing.Timer(
                         n * 60000,
                         e -> {
-                            try {
-                                if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-                                    ConnectDB.getInstance().connect();
-                                }
-                                String file = docThietLap("backup.file", "");
-                                if (file.isEmpty()) return;
-                                String ten =
-                                        file.replaceFirst("\\.bak$", "")
-                                                + "_"
-                                                + LocalDateTime.now()
-                                                        .format(
-                                                                DateTimeFormatter.ofPattern(
-                                                                        "yyyyMMdd_HHmmss"))
-                                                + ".bak";
-                                new SaoLuu_BUS().saoLuu(ten, tk);
-                            } catch (SQLException ex) {
-                                ex.printStackTrace();
-                                System.err.println("Sao lưu tự động thất bại: " + ex.getMessage());
-                            }
+                            String file = docThietLap("backup.file", "");
+                            if (file.isEmpty()) return;
+                            String ten =
+                                    file.replaceFirst("(?i)\\.bak$", "")
+                                            + "_"
+                                            + LocalDateTime.now()
+                                                    .format(
+                                                            DateTimeFormatter.ofPattern(
+                                                                    "yyyyMMdd_HHmmss"))
+                                            + ".bak";
+                            Thread luongSaoLuu =
+                                    new Thread(
+                                            () -> {
+                                                try {
+                                                    new SaoLuu_BUS().saoLuuNen(ten, tk);
+                                                } catch (SQLException ex) {
+                                                    ex.printStackTrace();
+                                                    System.err.println(
+                                                            "Sao lưu tự động thất bại: "
+                                                                    + ex.getMessage());
+                                                }
+                                            },
+                                            "GreenSmart-AutoBackup");
+                            luongSaoLuu.setDaemon(true);
+                            luongSaoLuu.start();
                         });
         backup.start();
     }
@@ -665,6 +823,9 @@ public class MainFrame extends JFrame implements ActionListener {
     public void moMan(String s) {
         try {
             if ("Đăng xuất".equals(s)) {
+                if (chanThoatKhiConCaMo("đăng xuất")) {
+                    return;
+                }
                 if (xacNhan(this, "Đăng xuất? Giỏ chưa lưu sẽ mất.")) {
                     ghiLogDangXuatAnToan("Người dùng đăng xuất");
                     thucHienThoatVeDangNhap();
@@ -686,6 +847,22 @@ public class MainFrame extends JFrame implements ActionListener {
                         "Chức năng này chỉ dành cho nhân viên bán hàng đang trực ca.");
             }
 
+            if ("Trợ giúp".equals(s) || "Về chúng tôi".equals(s)) {
+                String khoaTrang = "Trợ giúp";
+                if (timTrang(khoaTrang) == null) {
+                    JPanel p = taoTrang(khoaTrang);
+                    if (p == null) return;
+                    dangKyTrang(khoaTrang, p);
+                    noiDung.add(p, khoaTrang);
+                }
+                ((CardLayout) noiDung.getLayout()).show(noiDung, khoaTrang);
+                JPanel trangTG = timTrang(khoaTrang);
+                if (trangTG instanceof TroGiup_GUI) {
+                    ((TroGiup_GUI) trangTG).chonTab("Về chúng tôi".equals(s) ? 1 : 0);
+                }
+                danhDauMenu(s, "Về chúng tôi".equals(s) ? "Về chúng tôi (About Us)" : "Trợ giúp");
+                return;
+            }
             boolean daMo = timTrang(s) != null;
             if (!daMo) {
                 JPanel p = taoTrang(s);
@@ -714,6 +891,12 @@ public class MainFrame extends JFrame implements ActionListener {
                     ((ChuongTrinhKhuyenMai_GUI) trangHienTai).loadDataToTable();
                 } else if (trangHienTai instanceof BaoCao_GUI) {
                     ((BaoCao_GUI) trangHienTai).loadDataToTable();
+                } else if (trangHienTai instanceof BaoCaoNhanVien_GUI) {
+                    ((BaoCaoNhanVien_GUI) trangHienTai).loadDataToTable();
+                } else if (trangHienTai instanceof NhanVien_GUI) {
+                    ((NhanVien_GUI) trangHienTai).loadDataToTable();
+                } else if (trangHienTai instanceof CaLamViec_GUI) {
+                    ((CaLamViec_GUI) trangHienTai).loadDataToTable();
                 } else if (trangHienTai instanceof KhachHang_GUI) {
                     ((KhachHang_GUI) trangHienTai).loadDataToTable();
                 } else if (trangHienTai instanceof PhieuNhapHang_GUI) {
@@ -731,6 +914,7 @@ public class MainFrame extends JFrame implements ActionListener {
                             : s);
             if ("Chào".equals(s)) lamMoiDashboard();
             if ("BAN_HANG".equals(tk.getQuyen())) capNhatNhanCaHienTai();
+            tapTrungOQuetManHienTai(trangHienTai);
         } catch (SQLException ex) {
             ex.printStackTrace();
             JOptionPane.showMessageDialog(
@@ -740,6 +924,57 @@ public class MainFrame extends JFrame implements ActionListener {
         }
     }
 
+    private void tapTrungOQuetManHienTai(JPanel trang) {
+        if (trang instanceof BanHang_GUI) {
+            ((BanHang_GUI) trang).focusOQuet();
+        } else if (trang instanceof HoaDon_GUI) {
+            ((HoaDon_GUI) trang).focusOQuet();
+        } else if (trang instanceof PhieuDoiTra_GUI) {
+            ((PhieuDoiTra_GUI) trang).focusOQuet();
+        } else if (trang instanceof TraCuuTuVan_GUI) {
+            ((TraCuuTuVan_GUI) trang).focusOQuet();
+        } else if (trang instanceof SanPham_GUI) {
+            ((SanPham_GUI) trang).focusOQuet();
+        } else if (trang instanceof PhieuNhapHang_GUI) {
+            ((PhieuNhapHang_GUI) trang).focusOQuet();
+        } else if (trang instanceof KhachHang_GUI) {
+            ((KhachHang_GUI) trang).focusOQuet();
+        }
+    }
+
+    /** Chặn nhân viên bán hàng đăng xuất hoặc đóng cửa sổ khi vẫn còn ca trực Đang mở. */
+    private boolean chanThoatKhiConCaMo(String hanhDong) {
+        if (tk == null || !"BAN_HANG".equals(tk.getQuyen()) || tk.getNhanVien() == null) {
+            return false;
+        }
+        try {
+            PhanCongCa caMo =
+                    new PhanCongCa_BUS().timCaDangMoCuaNhanVien(tk.getNhanVien().getMaNhanVien());
+            if (caMo != null) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Bạn đang có ca trực ("
+                                + caMo.getMaPhanCong()
+                                + ") ở trạng thái Đang mở.\n"
+                                + "Vui lòng thực hiện Kết ca và kiểm tiền cuối ca trước khi "
+                                + hanhDong
+                                + "!",
+                        "Chưa thể " + hanhDong,
+                        JOptionPane.WARNING_MESSAGE);
+                moMan("Ca hiện tại");
+                return true;
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Không kiểm tra được trạng thái ca hiện tại:\n" + ex.getMessage(),
+                    "Cảnh báo ca trực",
+                    JOptionPane.WARNING_MESSAGE);
+            return true;
+        }
+        return false;
+    }
+
     /** Đăng xuất tự động ngay sau khi nhân viên hoàn tất kết ca. */
     public void dangXuatSauKetCa(String maCa) {
         ghiLogDangXuatAnToan("Đăng xuất sau khi kết ca", maCa);
@@ -747,15 +982,11 @@ public class MainFrame extends JFrame implements ActionListener {
     }
 
     private void thucHienThoatVeDangNhap() {
+        new TaiKhoan_BUS().dangXuat(tk);
         dungBackup();
         if (dongHo != null) dongHo.stop();
         if (lamMoi != null) lamMoi.stop();
-        try {
-            if (ConnectDB.con != null && !ConnectDB.con.isClosed()) {
-                ConnectDB.con.close();
-            }
-        } catch (SQLException ignore) {
-        }
+        SaoLuu_BUS.dongKetNoiCSDL();
         dispose();
         new DangNhap_GUI().setVisible(true);
     }
@@ -767,9 +998,6 @@ public class MainFrame extends JFrame implements ActionListener {
     private void ghiLogDangXuatAnToan(String chiTiet, String maCa) {
         try {
             if (tk == null || tk.getTenDangNhap() == null) return;
-            if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-                ConnectDB.getInstance().connect();
-            }
             String maCaDangMoNeuCo = maCa;
             if (maCa == null && "BAN_HANG".equals(tk.getQuyen()) && tk.getNhanVien() != null) {
                 try {
@@ -826,7 +1054,7 @@ public class MainFrame extends JFrame implements ActionListener {
                                 1,
                                 "Mật khẩu hiện tại",
                                 txtHienTai,
-                                "Mật khẩu mới (từ 6 đến 128 ký tự)",
+                                "Mật khẩu mới (từ 8 đến 20 ký tự)",
                                 txtMoi,
                                 "Xác nhận mật khẩu mới",
                                 txtXacNhan),
@@ -851,10 +1079,10 @@ public class MainFrame extends JFrame implements ActionListener {
                         txtHienTai.requestFocusInWindow();
                         return;
                     }
-                    if (moi.length() < 6 || moi.length() > 128) {
+                    if (moi.length() < 8 || moi.length() > 20) {
                         JOptionPane.showMessageDialog(
                                 dlg,
-                                "Mật khẩu mới phải từ 6 đến 128 ký tự!",
+                                "Mật khẩu mới phải từ 8 đến 20 ký tự!",
                                 "Chưa hợp lệ",
                                 JOptionPane.WARNING_MESSAGE);
                         txtMoi.requestFocusInWindow();
@@ -879,9 +1107,6 @@ public class MainFrame extends JFrame implements ActionListener {
                         return;
                     }
                     try {
-                        if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-                            ConnectDB.getInstance().connect();
-                        }
                         new TaiKhoan_BUS()
                                 .doiMatKhauLanDauHoacTuDoi(tk, cu, moi);
                         JOptionPane.showMessageDialog(

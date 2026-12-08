@@ -91,11 +91,12 @@ public class PhanCongCa_BUS {
         dao.xoa(id.trim(), tk);
     }
 
-    public void moCa(String id, double quy, TaiKhoan tk) throws SQLException {
-        if (quy < 0) {
-            throw new SQLException("Tiền quỹ đầu ca không được âm.");
-        }
-        dao.moCa(id, quy, tk);
+    public int demDonNhapTrongCa(String maPC) throws SQLException {
+        return dao.demDonNhapTrongCa(maPC);
+    }
+
+    public List<String> layPhieuChoDoiSoatChiTrongCa(String maPC) throws SQLException {
+        return dao.layPhieuChoDoiSoatChiTrongCa(maPC);
     }
 
     public double tienLyThuyet(String pc, TaiKhoan tk) throws SQLException {

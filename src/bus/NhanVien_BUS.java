@@ -24,8 +24,17 @@ public class NhanVien_BUS {
         if (x.getHoTen() == null || x.getHoTen().trim().isEmpty()) {
             throw new SQLException("Họ tên nhân viên không được để trống.");
         }
+        String vaiTro = x.getVaiTro() == null ? "" : x.getVaiTro().trim();
+        if (!"Quản lý".equals(vaiTro) && !"Bán hàng".equals(vaiTro)) {
+            throw new SQLException("Vai trò nhân viên chỉ được là 'Quản lý' hoặc 'Bán hàng'.");
+        }
         if (x.getSdt() == null || !x.getSdt().trim().matches("^0\\d{9}$")) {
             throw new SQLException("Số điện thoại nhân viên phải gồm 10 chữ số và bắt đầu bằng 0.");
+        }
+        String email = x.getEmail() == null ? "" : x.getEmail().trim();
+        if (!email.isEmpty()
+                && !email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+            throw new SQLException("Email nhân viên không đúng định dạng.");
         }
         if (x.getSoCCCD() == null || !x.getSoCCCD().trim().matches("^\\d{12}$")) {
             throw new SQLException("Số CCCD phải gồm đúng 12 chữ số.");
@@ -41,6 +50,14 @@ public class NhanVien_BUS {
     public boolean insertNhanVien(NhanVien x, TaiKhoan taiKhoan, TaiKhoan nguoiDung)
             throws SQLException {
         kiemTraHopLe(x);
+        if (taiKhoan == null
+                || taiKhoan.getTenDangNhap() == null
+                || taiKhoan.getTenDangNhap().trim().isEmpty()
+                || taiKhoan.getMatKhau() == null
+                || taiKhoan.getMatKhau().length() < 8
+                || taiKhoan.getMatKhau().length() > 20) {
+            throw new SQLException("Tài khoản mới cần tên đăng nhập và mật khẩu từ 8 đến 20 ký tự.");
+        }
         return dao.insertNhanVien(x, taiKhoan, nguoiDung);
     }
 

@@ -443,6 +443,7 @@ public class PhanCongCa_DAO {
                 throw new SQLException(ex.getMessage(), ex);
             }
             double thucDem = PhanCongCa.tinhTongTuChuoiMenhGia(chuoiMenhGia);
+            kiemTraHoaDonChuaThanhToan(con, maPC);
             kiemTraDaDoiSoatChi(con, maPC);
             double tienLyThuyet = tienLyThuyet(con, maPC);
 
@@ -499,16 +500,67 @@ public class PhanCongCa_DAO {
                     .ghiLog(con, tk.getTenDangNhap(), maPC, hanhDongLog, chiTietLog);
             con.commit();
         } catch (SQLException | RuntimeException e) {
-            con.rollback();
+            ConnectDB.rollbackAnToan(con, e);
             throw e;
         } finally {
-            con.setAutoCommit(tuDongCommitCu);
-            con.setTransactionIsolation(mucCoLapCu);
+            ConnectDB.khoiPhucKetNoi(con, tuDongCommitCu, mucCoLapCu);
         }
     }
 
+    private void kiemTraHoaDonChuaThanhToan(Connection con, String maPC) throws SQLException {
+        String sql =
+                "SELECT TOP (1) MaHoaDon FROM dbo.HoaDon"
+                        + " WHERE MaPhanCong = ? AND TrangThaiThanhToan = N'Chưa thanh toán'";
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setString(1, maPC);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    throw new SQLException(
+                            "Ca còn hóa đơn nháp chưa thanh toán ("
+                                    + rs.getString(1)
+                                    + "). Vui lòng thanh toán hoặc hủy đơn trước khi đóng ca.");
+                }
+            }
+        }
+    }
+
+    public int demDonNhapTrongCa(String maPC) throws SQLException {
+        if (maPC == null || maPC.trim().isEmpty()) {
+            return 0;
+        }
+        String sql =
+                "SELECT COUNT(*) FROM dbo.HoaDon"
+                        + " WHERE MaPhanCong = ? AND TrangThaiThanhToan = N'Chưa thanh toán'";
+        try (PreparedStatement stmt = ConnectDB.layKetNoi().prepareStatement(sql)) {
+            stmt.setString(1, maPC.trim());
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
+    public List<String> layPhieuChoDoiSoatChiTrongCa(String maPC) throws SQLException {
+        List<String> ds = new ArrayList<>();
+        if (maPC == null || maPC.trim().isEmpty()) {
+            return ds;
+        }
+        String sql =
+                "SELECT MaPhieuDoiTra FROM dbo.PhieuDoiTra"
+                        + " WHERE MaPhanCongHoanTien = ? AND ChoDoiSoatChi = 1"
+                        + " ORDER BY MaPhieuDoiTra";
+        try (PreparedStatement stmt = ConnectDB.layKetNoi().prepareStatement(sql)) {
+            stmt.setString(1, maPC.trim());
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    ds.add(rs.getString(1));
+                }
+            }
+        }
+        return ds;
+    }
+
     public void xoa(String id, TaiKhoan tk) throws SQLException {
-        Connection con = ConnectDB.getConnection();
+        Connection con = ConnectDB.layKetNoi();
         boolean tuDongCommitCu = con.getAutoCommit();
         int mucCoLapCu = con.getTransactionIsolation();
         con.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
@@ -526,72 +578,10 @@ public class PhanCongCa_DAO {
             }
             con.commit();
         } catch (SQLException | RuntimeException e) {
-            con.rollback();
+            ConnectDB.rollbackAnToan(con, e);
             throw e;
         } finally {
-            con.setAutoCommit(tuDongCommitCu);
-            con.setTransactionIsolation(mucCoLapCu);
-        }
-    }
-
-    public void moCa(String id, double quy, TaiKhoan tk) throws SQLException {
-        Connection con = ConnectDB.getConnection();
-        boolean tuDongCommitCu = con.getAutoCommit();
-        int mucCoLapCu = con.getTransactionIsolation();
-        con.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
-        con.setAutoCommit(false);
-        try {
-            new TaiKhoan_DAO().kiemTraQuyen(tk, false);
-            if (!Double.isFinite(quy) || quy < 0) {
-                throw new SQLException("Quỹ đầu ca không được âm.");
-            }
-            String nv = tk.getNhanVien().getMaNhanVien();
-            String sql =
-                    "SELECT MaNhanVien FROM dbo.NhanVien WITH (UPDLOCK,HOLDLOCK) WHERE"
-                            + " MaNhanVien=?";
-            try (PreparedStatement stmt = con.prepareStatement(sql)) {
-                stmt.setString(1, nv);
-                try (ResultSet rs = stmt.executeQuery()) {
-                    rs.next();
-                }
-            }
-            String sql2 =
-                    "SELECT COUNT(*) FROM dbo.PhanCongCa WHERE MaNhanVien=? AND TrangThai=N'Đang"
-                            + " mở'";
-            int ketQua7 = 0;
-            try (PreparedStatement stmt3 = con.prepareStatement(sql2)) {
-                stmt3.setString(1, nv);
-                try (ResultSet rs2 = stmt3.executeQuery()) {
-                    if (rs2.next()) {
-                        ketQua7 = rs2.getInt(1);
-                    }
-                }
-            }
-            if (ketQua7 != 0) {
-                throw new SQLException("Bạn còn ca đang mở. Đóng ca cũ trước.");
-            }
-            String sql3 =
-                    "UPDATE dbo.PhanCongCa SET"
-                            + " TienQuyDauCa=?,GioMoCa=SYSDATETIME(),TrangThai=N'Đang mở' WHERE"
-                            + " MaPhanCong=? AND MaNhanVien=? AND Ngay=CAST(GETDATE() AS DATE) AND"
-                            + " TrangThai=N'Chưa mở'";
-            int ketQua11;
-            try (PreparedStatement stmt4 = con.prepareStatement(sql3)) {
-                stmt4.setDouble(1, quy);
-                stmt4.setString(2, id);
-                stmt4.setString(3, nv);
-                ketQua11 = stmt4.executeUpdate();
-            }
-            if (ketQua11 != 1) {
-                throw new SQLException("Chỉ mở ca của mình, đúng ngày và chưa mở.");
-            }
-            con.commit();
-        } catch (SQLException | RuntimeException e) {
-            con.rollback();
-            throw e;
-        } finally {
-            con.setAutoCommit(tuDongCommitCu);
-            con.setTransactionIsolation(mucCoLapCu);
+            ConnectDB.khoiPhucKetNoi(con, tuDongCommitCu, mucCoLapCu);
         }
     }
 

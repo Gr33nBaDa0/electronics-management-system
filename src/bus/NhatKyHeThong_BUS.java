@@ -21,11 +21,6 @@ public class NhatKyHeThong_BUS {
         dao.ghiLog(tenDangNhap.trim(), maPhanCong, maHanhDong, chiTiet);
     }
 
-    public List<NhatKyHeThong> timLog(LocalDate tuNgay, LocalDate denNgay, String tuKhoa)
-            throws SQLException {
-        return timLog(tuNgay, denNgay, tuKhoa, null);
-    }
-
     public List<NhatKyHeThong> timLog(
             LocalDate tuNgay, LocalDate denNgay, String tuKhoa, TaiKhoan tk) throws SQLException {
         if (tuNgay != null && denNgay != null && denNgay.isBefore(tuNgay)) {

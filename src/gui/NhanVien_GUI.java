@@ -1,7 +1,5 @@
 package gui;
 
-import connectDB.ConnectDB;
-
 import bus.NhanVien_BUS;
 import bus.TaiKhoan_BUS;
 
@@ -64,14 +62,14 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
             btnXoa = taoNut("Xóa"),
             btnTim = taoNut("Tìm"),
             btnCapLaiMK = taoNut("Cấp lại mật khẩu tạm"),
-            btnTai = taoNut("Tải lại / bỏ lọc");
+            btnTai = taoNut("Làm mới");
     private final JLabel lblTong = new JLabel();
     private final DefaultTableModel model =
             taoModel(
-                    "Mã NV",
+                    "Mã nhân viên",
                     "Họ tên",
                     "Vai trò",
-                    "SĐT",
+                    "Số điện thoại",
                     "Email",
                     "CCCD",
                     "Giới tính",
@@ -87,7 +85,7 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
         JPanel thanhLoc =
                 GiaoDien.doc(
                         GiaoDien.form(2, "Mã / họ tên", txtTim, "Vai trò", locVaiTro),
-                        taoDong(btnTim, btnTai, lblTong));
+                        taoDong(btnTai, lblTong));
 
         JPanel vungTrungTam = new JPanel(new BorderLayout(0, 12));
         vungTrungTam.setOpaque(false);
@@ -100,13 +98,13 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
                         : GiaoDien.ghiChu("Chỉ Quản lý được thêm, sửa hồ sơ hoặc cấp lại mật khẩu.");
         add(GiaoDien.the("Danh sách nhân viên", vungTrungTam, thanhThaoTac), BorderLayout.CENTER);
 
-        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         GiaoDien.trangTri(this);
         for (JButton b :
                 new JButton[] {btnMoi, btnSua, btnXoa, btnCapLaiMK, btnTim, btnTai}) {
             b.addActionListener(this);
         }
-        txtTim.setToolTipText("Gõ mã nhân viên, họ tên hoặc SĐT để lọc tự động");
+        txtTim.setToolTipText("Gõ mã nhân viên, họ tên hoặc số điện thoại để lọc tự động");
         txtTim.addActionListener(this);
         txtTim.getDocument()
                 .addDocumentListener(
@@ -148,11 +146,8 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
         return hienThi.get(modelRow);
     }
 
-    private void loadDataToTable() {
+    public void loadDataToTable() {
         try {
-            if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-                ConnectDB.getInstance().connect();
-            }
             ds = new NhanVien_BUS().getAllNhanVien();
             locBangTaiCho();
         } catch (SQLException e) {
@@ -288,10 +283,10 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
                         cccd,
                         "Giới tính",
                         gioiTinh,
-                        "Ngày sinh (dd/MM/yyyy)",
-                        sinh,
-                        "Ngày vào làm (dd/MM/yyyy)",
-                        vaoLam);
+                        "Ngày sinh",
+                        GiaoDien.oNgay(sinh),
+                        "Ngày vào làm",
+                        GiaoDien.oNgay(vaoLam));
 
         JPanel noiDung;
         if (themMoi) {
@@ -344,7 +339,10 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
                         if (themMoi) {
                             String mk = new String(pass.getPassword());
                             kiemTraDoDai(user.getText().trim(), 5, "tên đăng nhập");
-                            kiemTraDoDai(mk, 128, "mật khẩu");
+                            if (mk.length() < 8 || mk.length() > 20) {
+                                throw new IllegalArgumentException(
+                                        "Mật khẩu tài khoản mới phải từ 8 đến 20 ký tự.");
+                            }
                             TaiKhoan tkMoi =
                                     new TaiKhoan(
                                             user.getText().trim(),
@@ -444,7 +442,10 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
                                         + " tiếp):",
                                 "Green@123");
                 if (mkTam != null) {
-                    kiemTraDoDai(mkTam, 128, "mật khẩu tạm");
+                    if (mkTam.length() < 8 || mkTam.length() > 20) {
+                        throw new IllegalArgumentException(
+                                "Mật khẩu tạm phải từ 8 đến 20 ký tự.");
+                    }
                     new TaiKhoan_BUS().capLaiMatKhauMacDinh(username, mkTam, tk);
                     JOptionPane.showMessageDialog(
                             this,
@@ -503,11 +504,7 @@ public class NhanVien_GUI extends JPanel implements ActionListener {
 
     private void kiemTraSDT(String s) {
         if (s == null || !s.matches("0\\d{9}"))
-            throw new IllegalArgumentException("SĐT phải gồm 10 chữ số, bắt đầu bằng 0.");
-    }
-
-    private JLabel taoTieuDe(String t) {
-        return GiaoDien.tieuDe(t);
+            throw new IllegalArgumentException("Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0.");
     }
 
     private boolean xacNhan(Component c, String s) {

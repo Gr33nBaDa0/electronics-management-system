@@ -1,7 +1,5 @@
 package gui;
 
-import connectDB.ConnectDB;
-
 import bus.NhatKyHeThong_BUS;
 import bus.PhanCongCa_BUS;
 
@@ -75,17 +73,15 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
             new JComboBox<>(new String[] {"Tất cả", "Đã đóng", "Đang mở", "Chưa mở"});
     private final JButton btnLocCa = GiaoDien.nutChinh("Lọc / Tải lại");
     private final JButton btnBoLocCa = GiaoDien.nut("Bỏ lọc");
-    private final JButton btnXemBienBan =
-            GiaoDien.nutChinh("Xem biên bản mệnh giá đầu/cuối ca");
-    private final JButton btnDongCuongChe =
-            GiaoDien.nutVang("Đóng ca cưỡng chế (Quản lý)");
+    private final JButton btnXemBienBan = GiaoDien.nutChinh("Xem bảng kiểm tiền");
+    private final JButton btnDongCuongChe = GiaoDien.nutVang("Đóng ca cưỡng chế");
     private final JLabel lblTongCa = GiaoDien.nhan("Tổng: 0 ca làm việc", 13, true, GiaoDien.TEXT);
 
     private final DefaultTableModel modelCa =
             GiaoDien.model(
                     "Mã phân công",
                     "Ngày",
-                    "Mã NV",
+                    "Mã nhân viên",
                     "Họ tên",
                     "Ca làm việc",
                     "Quầy",
@@ -96,7 +92,10 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
                     "Giờ đóng ca",
                     "Ghi chú");
     private final JTable tblCa = GiaoDien.bang(modelCa);
+    private final List<PhanCongCa> dsCaLoc = new ArrayList<>();
     private final List<PhanCongCa> dsCaHienThi = new ArrayList<>();
+    private final GiaoDien.ThanhPhanTrang phanTrangCa =
+            new GiaoDien.ThanhPhanTrang(this::hienThiTrangCa);
 
     // Tab 2: Nhật ký Đăng nhập & Ra/Vào
     private final JTextField txtLogTuNgay =
@@ -118,6 +117,9 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
                     "Hành động",
                     "Chi tiết");
     private final JTable tblLog = GiaoDien.bang(modelLog);
+    private final List<NhatKyHeThong> dsLogLoc = new ArrayList<>();
+    private final GiaoDien.ThanhPhanTrang phanTrangLog =
+            new GiaoDien.ThanhPhanTrang(this::hienThiTrangLog);
 
     public LichSuCaVaLog_GUI(TaiKhoan tk) {
         this.tk = tk;
@@ -155,11 +157,11 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
         JPanel formLoc =
                 GiaoDien.form(
                         4,
-                        "Từ ngày (dd/MM/yyyy)",
-                        txtCaTuNgay,
-                        "Đến ngày (dd/MM/yyyy)",
-                        txtCaDenNgay,
-                        "Mã NV / Quầy",
+                        "Từ ngày",
+                        GiaoDien.oNgay(txtCaTuNgay),
+                        "Đến ngày",
+                        GiaoDien.oNgay(txtCaDenNgay),
+                        "Mã nhân viên / Quầy",
                         txtTimCa,
                         "Trạng thái",
                         cboTrangThai);
@@ -167,7 +169,7 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
                 GiaoDien.the(
                         null,
                         formLoc,
-                        GiaoDien.dong(btnLocCa, btnBoLocCa));
+                        GiaoDien.dong(btnBoLocCa));
         root.add(theLoc, BorderLayout.NORTH);
 
         tblCa.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -180,15 +182,25 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
             dongThaoTac = GiaoDien.dong(btnXemBienBan, lblTongCa);
         }
 
+        JPanel chanBangCa = new JPanel(new BorderLayout(8, 0));
+        chanBangCa.setOpaque(false);
+        chanBangCa.add(dongThaoTac, BorderLayout.WEST);
+        chanBangCa.add(phanTrangCa, BorderLayout.EAST);
+
         JPanel theBang =
                 GiaoDien.the(
                         null,
                         GiaoDien.cuon(tblCa),
-                        dongThaoTac);
+                        chanBangCa);
         root.add(theBang, BorderLayout.CENTER);
 
+        btnBoLocCa.setText("Làm mới");
         btnLocCa.addActionListener(this);
+        GiaoDien.ganLocTuDong(txtTimCa, 240, this::taiLichSuCa);
+        cboTrangThai.addActionListener(ev -> taiLichSuCa());
         btnBoLocCa.addActionListener(this);
+        btnXemBienBan.setToolTipText("Xem chi tiết tiền mặt đầu ca và cuối ca");
+        btnDongCuongChe.setToolTipText("Chỉ Quản lý: đóng cưỡng chế ca đang mở treo");
         btnXemBienBan.addActionListener(this);
         if (laAdmin) {
             btnDongCuongChe.addActionListener(this);
@@ -239,28 +251,35 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
         JPanel formLoc =
                 GiaoDien.form(
                         3,
-                        "Từ ngày (dd/MM/yyyy)",
-                        txtLogTuNgay,
-                        "Đến ngày (dd/MM/yyyy)",
-                        txtLogDenNgay,
+                        "Từ ngày",
+                        GiaoDien.oNgay(txtLogTuNgay),
+                        "Đến ngày",
+                        GiaoDien.oNgay(txtLogDenNgay),
                         "Từ khóa tìm kiếm",
                         txtTimLog);
         JPanel theLoc =
                 GiaoDien.the(
                         null,
                         formLoc,
-                        GiaoDien.dong(btnTimLog, btnBoLocLog));
+                        GiaoDien.dong(btnBoLocLog));
         root.add(theLoc, BorderLayout.NORTH);
 
         tblLog.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        JPanel chanBangLog = new JPanel(new BorderLayout(8, 0));
+        chanBangLog.setOpaque(false);
+        chanBangLog.add(GiaoDien.dong(lblTongLog), BorderLayout.WEST);
+        chanBangLog.add(phanTrangLog, BorderLayout.EAST);
+
         JPanel theBang =
                 GiaoDien.the(
                         null,
                         GiaoDien.cuon(tblLog),
-                        GiaoDien.dong(lblTongLog));
+                        chanBangLog);
         root.add(theBang, BorderLayout.CENTER);
 
+        btnBoLocLog.setText("Làm mới");
         btnTimLog.addActionListener(this);
+        GiaoDien.ganLocTuDong(txtTimLog, 260, this::taiNhatKy);
         btnBoLocLog.addActionListener(this);
         txtTimLog.addActionListener(this);
         return root;
@@ -272,15 +291,11 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
     }
 
     private void taiLichSuCa() {
-        modelCa.setRowCount(0);
-        dsCaHienThi.clear();
+        dsCaLoc.clear();
         if (laAdmin) {
             btnDongCuongChe.setEnabled(false);
         }
         try {
-            if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-                ConnectDB.getInstance().connect();
-            }
             LocalDate tuNgay = docNgayLoc(txtCaTuNgay.getText(), "Từ ngày");
             LocalDate denNgay = docNgayLoc(txtCaDenNgay.getText(), "Đến ngày");
             if (tuNgay != null && denNgay != null && denNgay.isBefore(tuNgay)) {
@@ -317,38 +332,10 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
                         continue;
                     }
                 }
-
-                dsCaHienThi.add(pc);
-                CaLamViec ca = pc.getCaLamViec();
-                String tenCa =
-                        ca == null
-                                ? ""
-                                : (ca.getTenCa() == null || ca.getTenCa().isBlank()
-                                        ? ca.getMaCa()
-                                        : (ca.getMaCa() + " - " + ca.getTenCa()));
-                boolean daDong = "Đã đóng".equals(pc.getTrangThai()) || pc.getGioDongCa() != null;
-                modelCa.addRow(
-                        new Object[] {
-                            pc.getMaPhanCong(),
-                            GiaoDien.ngayVN(pc.getNgay()),
-                            maNV,
-                            hoTen,
-                            tenCa,
-                            quay,
-                            pc.getTrangThai(),
-                            dinhDangTienViet(pc.getTienQuyDauCa()) + " đ",
-                            daDong ? (dinhDangTienViet(pc.getTienMatThucDem()) + " đ") : "—",
-                            pc.getGioMoCa() == null
-                                    ? "—"
-                                    : pc.getGioMoCa().format(DINH_DANG_THOI_GIAN),
-                            pc.getGioDongCa() == null
-                                    ? "—"
-                                    : pc.getGioDongCa().format(DINH_DANG_THOI_GIAN),
-                            pc.getGhiChu() == null ? "" : pc.getGhiChu()
-                        });
+                dsCaLoc.add(pc);
             }
-            lblTongCa.setText("Tổng: " + dsCaHienThi.size() + " ca làm việc");
-            GiaoDien.chinhCot(tblCa);
+            phanTrangCa.veTrangDau();
+            hienThiTrangCa();
         } catch (IllegalArgumentException ex) {
             JOptionPane.showMessageDialog(
                     this, ex.getMessage(), "Bộ lọc chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
@@ -358,12 +345,59 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
         }
     }
 
+    private void hienThiTrangCa() {
+        modelCa.setRowCount(0);
+        dsCaHienThi.clear();
+        if (laAdmin) {
+            btnDongCuongChe.setEnabled(false);
+        }
+        List<PhanCongCa> trang = phanTrangCa.layTrangHienTai(dsCaLoc);
+        for (PhanCongCa pc : trang) {
+            dsCaHienThi.add(pc);
+            String maNV =
+                    pc.getNhanVien() == null
+                            ? ""
+                            : String.valueOf(pc.getNhanVien().getMaNhanVien());
+            String hoTen =
+                    (pc.getNhanVien() == null || pc.getNhanVien().getHoTen() == null)
+                            ? ""
+                            : pc.getNhanVien().getHoTen();
+            String quay = tenQuayHienThi(pc.getMaQuay());
+            CaLamViec ca = pc.getCaLamViec();
+            String tenCa =
+                    ca == null
+                            ? ""
+                            : (ca.getTenCa() == null || ca.getTenCa().isBlank()
+                                    ? ca.getMaCa()
+                                    : (ca.getMaCa() + " - " + ca.getTenCa()));
+            boolean daDong = "Đã đóng".equals(pc.getTrangThai()) || pc.getGioDongCa() != null;
+            modelCa.addRow(
+                    new Object[] {
+                        pc.getMaPhanCong(),
+                        GiaoDien.ngayVN(pc.getNgay()),
+                        maNV,
+                        hoTen,
+                        tenCa,
+                        quay,
+                        pc.getTrangThai(),
+                        dinhDangTienViet(pc.getTienQuyDauCa()) + " đ",
+                        daDong ? (dinhDangTienViet(pc.getTienMatThucDem()) + " đ") : "—",
+                        pc.getGioMoCa() == null
+                                ? "—"
+                                : pc.getGioMoCa().format(DINH_DANG_THOI_GIAN),
+                        pc.getGioDongCa() == null
+                                ? "—"
+                                : pc.getGioDongCa().format(DINH_DANG_THOI_GIAN),
+                        pc.getGhiChu() == null ? "" : pc.getGhiChu()
+                    });
+        }
+        lblTongCa.setText("Tổng: " + dsCaLoc.size() + " ca làm việc");
+        GiaoDien.chinhCot(tblCa);
+    }
+
     private void taiNhatKy() {
-        modelLog.setRowCount(0);
+        dsLogLoc.clear();
         try {
-            if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-                ConnectDB.getInstance().connect();
-            }
             LocalDate tuNgay = docNgayLoc(txtLogTuNgay.getText(), "Từ ngày");
             LocalDate denNgay = docNgayLoc(txtLogDenNgay.getText(), "Đến ngày");
             if (tuNgay != null && denNgay != null && denNgay.isBefore(tuNgay)) {
@@ -372,21 +406,9 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
             List<NhatKyHeThong> dsLog =
                     new NhatKyHeThong_BUS()
                             .timLog(tuNgay, denNgay, txtTimLog.getText().trim(), tk);
-            for (NhatKyHeThong log : dsLog) {
-                modelLog.addRow(
-                        new Object[] {
-                            Long.valueOf(log.getMaLog()),
-                            log.getThoiGian() == null
-                                    ? ""
-                                    : log.getThoiGian().format(DINH_DANG_THOI_GIAN),
-                            log.getTenDangNhap() == null ? "" : log.getTenDangNhap(),
-                            log.getMaPhanCong() == null ? "—" : log.getMaPhanCong(),
-                            log.getHanhDong() == null ? "" : log.getHanhDong(),
-                            log.getChiTiet() == null ? "" : log.getChiTiet()
-                        });
-            }
-            lblTongLog.setText("Tổng: " + dsLog.size() + " dòng nhật ký");
-            GiaoDien.chinhCot(tblLog);
+            dsLogLoc.addAll(dsLog);
+            phanTrangLog.veTrangDau();
+            hienThiTrangLog();
         } catch (IllegalArgumentException ex) {
             JOptionPane.showMessageDialog(
                     this, ex.getMessage(), "Bộ lọc chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
@@ -394,6 +416,26 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
             ex.printStackTrace();
             lblTongLog.setText("Chưa tải được nhật ký hệ thống.");
         }
+    }
+
+    private void hienThiTrangLog() {
+        modelLog.setRowCount(0);
+        List<NhatKyHeThong> trang = phanTrangLog.layTrangHienTai(dsLogLoc);
+        for (NhatKyHeThong log : trang) {
+            modelLog.addRow(
+                    new Object[] {
+                        Long.valueOf(log.getMaLog()),
+                        log.getThoiGian() == null
+                                ? ""
+                                : log.getThoiGian().format(DINH_DANG_THOI_GIAN),
+                        log.getTenDangNhap() == null ? "" : log.getTenDangNhap(),
+                        log.getMaPhanCong() == null ? "—" : log.getMaPhanCong(),
+                        log.getHanhDong() == null ? "" : log.getHanhDong(),
+                        log.getChiTiet() == null ? "" : log.getChiTiet()
+                    });
+        }
+        lblTongLog.setText("Tổng: " + dsLogLoc.size() + " dòng nhật ký");
+        GiaoDien.chinhCot(tblLog);
     }
 
     @Override
@@ -427,7 +469,7 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
         if (row < 0 || row >= dsCaHienThi.size()) {
             JOptionPane.showMessageDialog(
                     this,
-                    "Vui lòng chọn một ca làm việc trong bảng để xem biên bản mệnh giá.",
+                    "Vui lòng chọn một ca làm việc trong bảng để xem bảng kiểm tiền.",
                     "Thông báo",
                     JOptionPane.WARNING_MESSAGE);
             return;
@@ -444,7 +486,7 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
         JDialog dlg =
                 new JDialog(
                         owner,
-                        "Biên bản đối chiếu 9 mệnh giá đầu/cuối ca — " + pc.getMaPhanCong(),
+                        "Bảng kiểm tiền đầu/cuối ca — " + pc.getMaPhanCong(),
                         Dialog.ModalityType.APPLICATION_MODAL);
         dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
@@ -544,7 +586,7 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
         }
         JTable tblBienBan = GiaoDien.bang(mBienBan);
         root.add(
-                GiaoDien.the("Đối chiếu 9 mệnh giá đầu ca vs cuối ca", GiaoDien.cuon(tblBienBan), null),
+                GiaoDien.the("Chi tiết tiền mặt đầu ca và cuối ca", GiaoDien.cuon(tblBienBan), null),
                 BorderLayout.CENTER);
 
         JPanel pnlTongKet = new JPanel(new GridLayout(0, 2, 12, 6));
@@ -561,7 +603,7 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
                 GiaoDien.PRIMARY);
         themDongTongKet(
                 pnlTongKet,
-                "Tiền mặt lý thuyết cuối ca:",
+                "Tiền mặt trong két cuối ca:",
                 dinhDangTienViet(tienLyThuyet) + " đ",
                 GiaoDien.TEXT);
 
@@ -583,11 +625,11 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
                     "Tiền mặt thực đếm cuối ca:",
                     dinhDangTienViet(thucDem) + " đ",
                     GiaoDien.PRIMARY_DARK);
-            themDongTongKet(pnlTongKet, "Chênh lệch đối soát:", nhanLech, mauLech);
+            themDongTongKet(pnlTongKet, "Chênh lệch:", nhanLech, mauLech);
         } else {
             themDongTongKet(
                     pnlTongKet, "Tiền mặt thực đếm cuối ca:", "Chưa kết ca", GiaoDien.MUTED);
-            themDongTongKet(pnlTongKet, "Chênh lệch đối soát:", "Chưa đối soát", GiaoDien.MUTED);
+            themDongTongKet(pnlTongKet, "Chênh lệch:", "Chưa kết ca", GiaoDien.MUTED);
         }
 
         String ghiChu =
@@ -710,9 +752,6 @@ public class LichSuCaVaLog_GUI extends JPanel implements ActionListener {
     }
 
     private static String dinhDangTienViet(double soTien) {
-        DecimalFormatSymbols sym = DecimalFormatSymbols.getInstance(Locale.US);
-        sym.setGroupingSeparator('.');
-        sym.setDecimalSeparator(',');
-        return new DecimalFormat("#,##0.##", sym).format(InHoaDon.tron(soTien));
+        return InHoaDon.tien(soTien);
     }
 }

@@ -94,6 +94,9 @@ public class NhanVien_DAO {
             if (x.getNgayBatDauLV() == null || x.getNgayBatDauLV().isAfter(LocalDate.now())) {
                 throw new SQLException("Ngày bắt đầu làm việc không hợp lệ.");
             }
+            if (!"Quản lý".equals(x.getVaiTro()) && !"Bán hàng".equals(x.getVaiTro())) {
+                throw new SQLException("Vai trò nhân viên không hợp lệ.");
+            }
             String quyen = "Quản lý".equals(x.getVaiTro()) ? "ADMIN" : "BAN_HANG";
             String sql =
                     "INSERT INTO"
@@ -116,11 +119,10 @@ public class NhanVien_DAO {
             new TaiKhoan_DAO().insertTaiKhoan(con, taiKhoan, quyen, x.getMaNhanVien());
             con.commit();
         } catch (SQLException | RuntimeException e) {
-            con.rollback();
+            ConnectDB.rollbackAnToan(con, e);
             throw e;
         } finally {
-            con.setAutoCommit(tuDongCommitCu);
-            con.setTransactionIsolation(mucCoLapCu);
+            ConnectDB.khoiPhucKetNoi(con, tuDongCommitCu, mucCoLapCu);
         }
         return true;
     }
@@ -152,11 +154,10 @@ public class NhanVien_DAO {
             }
             con.commit();
         } catch (SQLException | RuntimeException e) {
-            con.rollback();
+            ConnectDB.rollbackAnToan(con, e);
             throw e;
         } finally {
-            con.setAutoCommit(tuDongCommitCu);
-            con.setTransactionIsolation(mucCoLapCu);
+            ConnectDB.khoiPhucKetNoi(con, tuDongCommitCu, mucCoLapCu);
         }
         return true;
     }
@@ -175,6 +176,9 @@ public class NhanVien_DAO {
             }
             if (x.getNgayBatDauLV() == null || x.getNgayBatDauLV().isAfter(LocalDate.now())) {
                 throw new SQLException("Ngày bắt đầu làm việc không hợp lệ.");
+            }
+            if (!"Quản lý".equals(x.getVaiTro()) && !"Bán hàng".equals(x.getVaiTro())) {
+                throw new SQLException("Vai trò nhân viên không hợp lệ.");
             }
             String quyen = "Quản lý".equals(x.getVaiTro()) ? "ADMIN" : "BAN_HANG";
             if (x.getMaNhanVien().equals(nguoiDung.getNhanVien().getMaNhanVien())) {
@@ -216,11 +220,10 @@ public class NhanVien_DAO {
             }
             con.commit();
         } catch (SQLException | RuntimeException e) {
-            con.rollback();
+            ConnectDB.rollbackAnToan(con, e);
             throw e;
         } finally {
-            con.setAutoCommit(tuDongCommitCu);
-            con.setTransactionIsolation(mucCoLapCu);
+            ConnectDB.khoiPhucKetNoi(con, tuDongCommitCu, mucCoLapCu);
         }
         return true;
     }

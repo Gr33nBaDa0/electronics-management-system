@@ -2,8 +2,10 @@ package main;
 
 import gui.DangNhap_GUI;
 
+import javax.swing.SwingUtilities;
+
 public class App {
     public static void main(String[] args) {
-        new DangNhap_GUI().setVisible(true);
+        SwingUtilities.invokeLater(DangNhap_GUI::hienSplashVaMoDangNhap);
     }
 }

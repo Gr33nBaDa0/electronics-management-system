@@ -1,7 +1,5 @@
 package gui;
 
-import connectDB.ConnectDB;
-
 import bus.CaLamViec_BUS;
 
 import entity.CaLamViec;
@@ -72,13 +70,9 @@ public class CaLamViec_GUI extends JPanel implements ActionListener {
                         "Thông tin ca",
                         GiaoDien.cuonForm(form),
                         taoDong(btnMoi, btnLuu, btnXoa, btnTai));
-        JPanel phai =
-                GiaoDien.the(
-                        "Các ca làm việc",
-                        GiaoDien.cuon(table),
-                        GiaoDien.ghiChu(
-                                "Ca đã có phân công giữ nguyên giờ. Tạo ca mới khi cần đổi khung"
-                                        + " giờ."));
+        btnLuu.setToolTipText(
+                "Ca đã có phân công giữ nguyên giờ. Tạo ca mới khi cần đổi khung giờ.");
+        JPanel phai = GiaoDien.the("Các ca làm việc", GiaoDien.cuon(table), null);
         trai.setMinimumSize(new Dimension(340, 180));
         phai.setMinimumSize(new Dimension(400, 180));
         add(
@@ -107,13 +101,9 @@ public class CaLamViec_GUI extends JPanel implements ActionListener {
         loadDataToTable();
     }
 
-    private void loadDataToTable() {
+    public void loadDataToTable() {
         model.setRowCount(0);
         try {
-            if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-                ConnectDB.getInstance().connect();
-            }
-
             List<CaLamViec> list = new CaLamViec_BUS().getAllCaLamViec();
             ds = list;
             for (CaLamViec c : list)
@@ -211,10 +201,6 @@ public class CaLamViec_GUI extends JPanel implements ActionListener {
     private void kiemTraRong(String s, String ten) {
         if (s == null || s.trim().isEmpty())
             throw new IllegalArgumentException("Vui lòng nhập " + ten);
-    }
-
-    private JLabel taoTieuDe(String t) {
-        return GiaoDien.tieuDe(t);
     }
 
     private boolean xacNhan(Component c, String s) {

@@ -70,19 +70,8 @@ public class TaiKhoan {
         this.lanDauDangNhap = lanDauDangNhap;
     }
 
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof TaiKhoan)) return false;
-        TaiKhoan that = (TaiKhoan) o;
-        return java.util.Objects.equals(tenDangNhap, that.tenDangNhap);
-    }
-
-    @Override
-    public int hashCode() {
-        return java.util.Objects.hash(tenDangNhap);
-    }
-
+    // Giữ equals/hashCode theo danh tính đối tượng mặc định để phiên đăng nhập (WeakHashMap)
+    // trong TaiKhoan_DAO gắn chặt với đúng thể hiện TaiKhoan đã xác thực, tránh bị GC thu hồi nhầm khi đăng nhập lại.
     @Override
     public String toString() {
         return String.valueOf(tenDangNhap);

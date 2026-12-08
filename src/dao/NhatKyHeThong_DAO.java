@@ -62,17 +62,13 @@ public class NhatKyHeThong_DAO {
         ghiLog(con, tenDangNhap, maPhanCong, hanhDong, chiTiet);
     }
 
-    public List<NhatKyHeThong> timLog(LocalDate tuNgay, LocalDate denNgay, String tuKhoa)
-            throws SQLException {
-        return timLog(tuNgay, denNgay, tuKhoa, null);
-    }
-
     public List<NhatKyHeThong> timLog(
             LocalDate tuNgay, LocalDate denNgay, String tuKhoa, TaiKhoan tk) throws SQLException {
+        new TaiKhoan_DAO().kiemTraQuyen(tk, false);
         if (tuNgay != null && denNgay != null && denNgay.isBefore(tuNgay)) {
             throw new SQLException("Ngày kết thúc không được nhỏ hơn ngày bắt đầu.");
         }
-        boolean chiXemCuaMinh = tk != null && !"ADMIN".equals(tk.getQuyen());
+        boolean chiXemCuaMinh = !"ADMIN".equals(tk.getQuyen());
         if (chiXemCuaMinh
                 && (tk.getTenDangNhap() == null || tk.getTenDangNhap().trim().isEmpty())) {
             throw new SQLException("Thiếu thông tin tài khoản khi tra cứu nhật ký.");

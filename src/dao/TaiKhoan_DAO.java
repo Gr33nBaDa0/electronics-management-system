@@ -13,15 +13,28 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class TaiKhoan_DAO {
-    // Salt cũng đánh dấu lần đổi mật khẩu gần nhất. Phiên chỉ tồn tại sau khi đăng nhập thành công.
-    private static final Map<TaiKhoan, byte[]> PHIEN =
-            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final class PhienDangNhap {
+        final TaiKhoan taiKhoan;
+        volatile byte[] salt;
+
+        PhienDangNhap(TaiKhoan taiKhoan, byte[] salt) {
+            this.taiKhoan = taiKhoan;
+            this.salt = salt;
+        }
+    }
+
+    // Lưu phiên theo tên đăng nhập chuẩn hóa để GC không bao giờ thu hồi mất phiên đang hoạt động.
+    private static final Map<String, PhienDangNhap> PHIEN = new ConcurrentHashMap<>();
+
+    private static String khoaPhien(String tenDangNhap) {
+        return tenDangNhap == null ? "" : tenDangNhap.trim().toLowerCase(Locale.ROOT);
+    }
     private static final String BAM_MAT_KHAU =
             "HASHBYTES('SHA2_256', %s + CONVERT(VARBINARY(256), CONVERT(NVARCHAR(128), ?)))";
     private static final String CHON_TAI_KHOAN =
@@ -48,10 +61,10 @@ public class TaiKhoan_DAO {
                 rs.getBoolean("LanDauDangNhap"));
     }
 
-    public List<TaiKhoan> getAllTaiKhoan() throws SQLException {
+    private List<TaiKhoan> docTatCaTaiKhoan() throws SQLException {
         List<TaiKhoan> danhSach = new ArrayList<>();
         String sql = CHON_TAI_KHOAN + " ORDER BY tk.TenDangNhap";
-        try (PreparedStatement stmt = ConnectDB.getConnection().prepareStatement(sql);
+        try (PreparedStatement stmt = ConnectDB.layKetNoi().prepareStatement(sql);
                 ResultSet rs = stmt.executeQuery()) {
             while (rs.next()) danhSach.add(docTaiKhoan(rs));
         }
@@ -73,9 +86,18 @@ public class TaiKhoan_DAO {
                 if (!quyenHopLe(tk.getQuyen(), tk.getNhanVien().getVaiTro())) {
                     throw new SQLException("Quyền tài khoản chưa khớp vai trò nhân viên.");
                 }
-                PHIEN.put(tk, rs.getBytes("MatKhauSalt"));
+                PHIEN.put(khoaPhien(tk.getTenDangNhap()), new PhienDangNhap(tk, rs.getBytes("MatKhauSalt")));
                 return tk;
             }
+        }
+    }
+
+    public void dangXuat(TaiKhoan taiKhoan) {
+        if (taiKhoan == null || taiKhoan.getTenDangNhap() == null) return;
+        String khoa = khoaPhien(taiKhoan.getTenDangNhap());
+        PhienDangNhap hienTai = PHIEN.get(khoa);
+        if (hienTai != null && hienTai.taiKhoan == taiKhoan) {
+            PHIEN.remove(khoa, hienTai);
         }
     }
 
@@ -85,14 +107,9 @@ public class TaiKhoan_DAO {
     }
 
     private static void kiemTraDoDaiMatKhau(String matKhau) throws SQLException {
-        if (matKhau == null || matKhau.isEmpty() || matKhau.length() > 128) {
-            throw new SQLException("Mật khẩu từ 1 đến 128 ký tự.");
+        if (matKhau == null || matKhau.length() < 8 || matKhau.length() > 20) {
+            throw new SQLException("Mật khẩu phải từ 8 đến 20 ký tự.");
         }
-    }
-
-    public boolean insertTaiKhoan(TaiKhoan tk) throws SQLException {
-        return insertTaiKhoan(ConnectDB.getConnection(), tk, tk.getQuyen(),
-                tk.getNhanVien().getMaNhanVien());
     }
 
     boolean insertTaiKhoan(Connection con, TaiKhoan tk, String quyen, String maNhanVien)
@@ -133,31 +150,13 @@ public class TaiKhoan_DAO {
         }
     }
 
-    public boolean updateMatKhau(String tenDangNhap, String matKhauMoi) throws SQLException {
-        return capNhatMatKhau(ConnectDB.getConnection(), tenDangNhap, matKhauMoi, null, null) != null;
-    }
-
-    public boolean updateQuyen(String tenDangNhap, String quyenMoi) throws SQLException {
-        String sql = "UPDATE dbo.TaiKhoan SET Quyen = ? WHERE TenDangNhap = ?";
-        Connection con = ConnectDB.getConnection();
-        try (PreparedStatement stmt = con.prepareStatement(sql)) {
-            stmt.setString(1, quyenMoi);
-            stmt.setString(2, tenDangNhap.trim());
-            return stmt.executeUpdate() > 0;
-        }
-    }
-
-    public boolean deleteTaiKhoan(String tenDangNhap) throws SQLException {
-        String sql = "DELETE FROM dbo.TaiKhoan WHERE TenDangNhap = ?";
-        Connection con = ConnectDB.getConnection();
-        try (PreparedStatement stmt = con.prepareStatement(sql)) {
-            stmt.setString(1, tenDangNhap.trim());
-            return stmt.executeUpdate() > 0;
-        }
-    }
-
     public void kiemTraQuyen(TaiKhoan taiKhoan, boolean canQuanLy) throws SQLException {
-        byte[] saltPhien = taiKhoan == null ? null : PHIEN.get(taiKhoan);
+        PhienDangNhap phien =
+                (taiKhoan == null || taiKhoan.getTenDangNhap() == null)
+                        ? null
+                        : PHIEN.get(khoaPhien(taiKhoan.getTenDangNhap()));
+        byte[] saltPhien =
+                (phien != null && phien.taiKhoan == taiKhoan) ? phien.salt : null;
         if (saltPhien == null || taiKhoan.getNhanVien() == null) {
             throw new SQLException("Vui lòng đăng nhập trước.");
         }
@@ -183,7 +182,7 @@ public class TaiKhoan_DAO {
 
     public List<TaiKhoan> getAllTaiKhoan(TaiKhoan taiKhoan) throws SQLException {
         kiemTraQuyen(taiKhoan, true);
-        return getAllTaiKhoan();
+        return docTatCaTaiKhoan();
     }
 
     public void updateMatKhau(String tenDangNhap, String matKhauMoi, TaiKhoan taiKhoan)
@@ -192,14 +191,18 @@ public class TaiKhoan_DAO {
         kiemTraQuyen(taiKhoan, !tuDoi);
         byte[] salt = capNhatMatKhau(ConnectDB.getConnection(), tenDangNhap, matKhauMoi, null, null);
         if (salt == null) throw new SQLException("Không tìm thấy tài khoản cần đổi mật khẩu.");
-        if (tuDoi) PHIEN.put(taiKhoan, salt);
+        if (tuDoi) {
+            PHIEN.put(khoaPhien(taiKhoan.getTenDangNhap()), new PhienDangNhap(taiKhoan, salt));
+        }
     }
 
     public void doiMatKhauLanDauHoacTuDoi(TaiKhoan taiKhoan, String matKhauCu, String matKhauMoi)
             throws SQLException {
-        kiemTraDoDaiMatKhau(matKhauCu);
-        if (matKhauMoi == null || matKhauMoi.length() < 6 || matKhauMoi.length() > 128) {
-            throw new SQLException("Mật khẩu mới phải từ 6 đến 128 ký tự.");
+        if (matKhauCu == null || matKhauCu.isEmpty() || matKhauCu.length() > 128) {
+            throw new SQLException("Mật khẩu hiện tại không hợp lệ.");
+        }
+        if (matKhauMoi == null || matKhauMoi.length() < 8 || matKhauMoi.length() > 20) {
+            throw new SQLException("Mật khẩu mới phải từ 8 đến 20 ký tự.");
         }
         if (matKhauMoi.equals(matKhauCu)) {
             throw new SQLException("Mật khẩu mới phải khác mật khẩu hiện tại.");
@@ -215,13 +218,16 @@ public class TaiKhoan_DAO {
             new NhatKyHeThong_DAO().ghiLog(con, user, null, "Đổi mật khẩu",
                     "Tài khoản " + user + " tự đổi mật khẩu");
             con.commit();
-            PHIEN.put(taiKhoan, salt);
+            PHIEN.put(khoaPhien(user), new PhienDangNhap(taiKhoan, salt));
             taiKhoan.setLanDauDangNhap(false);
         } catch (SQLException | RuntimeException e) {
-            con.rollback();
+            ConnectDB.rollbackAnToan(con, e);
             throw e;
         } finally {
-            con.setAutoCommit(tuDongCommitCu);
+            try {
+                con.setAutoCommit(tuDongCommitCu);
+            } catch (SQLException ignore) {
+            }
         }
     }
 
@@ -230,8 +236,8 @@ public class TaiKhoan_DAO {
         if (tenDangNhap == null || tenDangNhap.trim().isEmpty()) {
             throw new SQLException("Tên đăng nhập cần cấp lại mật khẩu không hợp lệ.");
         }
-        if (matKhauTam == null || matKhauTam.isEmpty() || matKhauTam.length() > 128) {
-            throw new SQLException("Mật khẩu tạm phải từ 1 đến 128 ký tự.");
+        if (matKhauTam == null || matKhauTam.length() < 8 || matKhauTam.length() > 20) {
+            throw new SQLException("Mật khẩu tạm phải từ 8 đến 20 ký tự.");
         }
         String user = tenDangNhap.trim();
         Connection con = ConnectDB.getConnection();
@@ -250,14 +256,17 @@ public class TaiKhoan_DAO {
                             "Cấp lại mật khẩu mặc định cho tài khoản " + user);
             con.commit();
             if (user.equalsIgnoreCase(adminTk.getTenDangNhap())) {
-                PHIEN.put(adminTk, salt);
+                PHIEN.put(khoaPhien(adminTk.getTenDangNhap()), new PhienDangNhap(adminTk, salt));
                 adminTk.setLanDauDangNhap(true);
             }
         } catch (SQLException | RuntimeException e) {
-            con.rollback();
+            ConnectDB.rollbackAnToan(con, e);
             throw e;
         } finally {
-            con.setAutoCommit(tuDongCommitCu);
+            try {
+                con.setAutoCommit(tuDongCommitCu);
+            } catch (SQLException ignore) {
+            }
         }
     }
 }

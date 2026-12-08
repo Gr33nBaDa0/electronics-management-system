@@ -1,7 +1,5 @@
 package gui;
 
-import connectDB.ConnectDB;
-
 import bus.ChiTietDoiTra_BUS;
 import bus.ChiTietHoaDon_BUS;
 import bus.HoaDon_BUS;
@@ -49,7 +47,7 @@ import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 
-public class CaHienTai_GUI extends JPanel implements ActionListener {
+public class CaHienTai_GUI extends JPanel implements ActionListener{
     private static final long serialVersionUID = 1L;
 
     private static final Color PRIMARY = GiaoDien.PRIMARY;
@@ -89,22 +87,21 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
             GiaoDien.nhan("Tiền mặt kiểm đếm lúc mở ca", 11, false, MUTED);
     private final JLabel lblThuTienMat = new JLabel("0 đ");
     private final JLabel lblMoTaThuTM =
-            GiaoDien.nhan("Chỉ cộng HĐ tiền mặt (QR không vào két)", 11, false, MUTED);
+            GiaoDien.nhan("Chỉ cộng hóa đơn tiền mặt (QR không vào két)", 11, false, MUTED);
     private final JLabel lblHoanTienMat = new JLabel("0 đ");
     private final JLabel lblMoTaHoanTM =
-            GiaoDien.nhan("Phiếu đổi trả hoàn tất của HĐ tiền mặt", 11, false, MUTED);
+            GiaoDien.nhan("Phiếu đổi trả hoàn tất của hóa đơn tiền mặt", 11, false, MUTED);
     private final JLabel lblTienLyThuyet = new JLabel("0 đ");
     private final JLabel lblMoTaLyThuyet =
-            GiaoDien.nhan("= Quỹ đầu + Thu TM − Hoàn TM", 12, true, PRIMARY_DARK);
+            GiaoDien.nhan("= Quỹ đầu + Thu tiền mặt − Hoàn tiền mặt", 12, true, PRIMARY_DARK);
 
     private final JLabel lblCanhBao = GiaoDien.nhan(" ", 12, false, ERROR);
     private final JLabel lblTongMenhGia = GiaoDien.nhan("Tổng số tờ đầu ca: 0 tờ", 13, true, TEXT);
     private final JLabel lblTongGiaoDich =
             GiaoDien.nhan("Tổng giao dịch trong ca: 0 chứng từ", 13, true, TEXT);
 
-    private final JButton btnTaiLai = GiaoDien.nut("Tải lại · F5");
-    private final JButton btnKetCa =
-            GiaoDien.nutChinh("Kết ca & Kiểm đếm 9 mệnh giá cuối ca");
+    private final JButton btnTaiLai = GiaoDien.nut("Tải lại");
+    private final JButton btnKetCa = GiaoDien.nutChinh("Kết ca");
 
     private final DefaultTableModel modelMenhGia =
             GiaoDien.model("STT", "Mệnh giá", "Số tờ đầu ca", "Thành tiền");
@@ -116,7 +113,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
                     "Hình thức",
                     "Trạng thái",
                     "Số tiền",
-                    "Ảnh hưởng két TM");
+                    "Ảnh hưởng két tiền mặt");
     private final JTable tblMenhGia = GiaoDien.bang(modelMenhGia);
     private final JTable tblGiaoDich = GiaoDien.bang(modelGiaoDich);
 
@@ -165,7 +162,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
                 taoTheKPI("Chi hoàn tiền mặt trong ca", lblHoanTienMat, lblMoTaHoanTM, ERROR, false));
         luoiKPI.add(
                 taoTheKPI(
-                        "TIỀN MẶT LÝ THUYẾT TRONG KÉT",
+                        "TIỀN MẶT HIỆN CÓ TRONG KÉT",
                         lblTienLyThuyet,
                         lblMoTaLyThuyet,
                         PRIMARY_DARK,
@@ -177,7 +174,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
         // Hai bảng đặt cạnh nhau: Bảng 9 mệnh giá đầu ca & Bảng giao dịch trong ca
         JPanel theMenhGia =
                 GiaoDien.the(
-                        "Bảng Mệnh giá đầu ca đã kiểm đếm (9 mệnh giá)",
+                        "Chi tiết tiền mặt đầu ca đã kiểm đếm",
                         GiaoDien.cuon(tblMenhGia),
                         GiaoDien.dong(lblTongMenhGia));
         JPanel theGiaoDich =
@@ -193,6 +190,8 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
                 GiaoDien.tach(JSplitPane.HORIZONTAL_SPLIT, theMenhGia, theGiaoDich, 0.37);
         add(chiaGiua, BorderLayout.CENTER);
 
+        btnTaiLai.setToolTipText("Cập nhật số liệu tiền mặt trong két (F5)");
+        btnKetCa.setToolTipText("Kết ca & kiểm tiền cuối ca");
         btnTaiLai.addActionListener(this);
         btnKetCa.addActionListener(this);
         GiaoDien.phimTat(this, "F5", btnTaiLai);
@@ -250,9 +249,6 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
 
     public void taiDuLieu() {
         try {
-            if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-                ConnectDB.getInstance().connect();
-            }
             String maNV =
                     (tk == null || tk.getNhanVien() == null)
                             ? ""
@@ -288,7 +284,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
             lblNgayVaNV.setText(
                     "Ngày ca: "
                             + GiaoDien.ngayVN(caDangMo.getNgay())
-                            + " · NV: "
+                            + " · Nhân viên: "
                             + maNV
                             + " - "
                             + tk.getNhanVien().getHoTen());
@@ -334,9 +330,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
             PhieuDoiTra_BUS dtBus = new PhieuDoiTra_BUS();
             ChiTietDoiTra_BUS ctDtBus = new ChiTietDoiTra_BUS();
 
-            List<HoaDon> tatCaHoaDon =
-                    hdBus.timKiem(
-                            "", LocalDate.of(2000, 1, 1), LocalDate.of(2100, 12, 31), "", "");
+            List<HoaDon> hoaDonTrongCa = hdBus.timTheoPhanCong(maPC, null);
             List<Double> dsThuTM = new ArrayList<>();
             double tongThuQR = 0;
             int soDonTM = 0;
@@ -345,11 +339,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
             // Mảng tạm cho bảng giao dịch: {LocalDateTime thoiGian, Object[] dongBang}
             List<Object[]> danhSachDongGD = new ArrayList<>();
 
-            for (HoaDon h : tatCaHoaDon) {
-                if (h.getPhanCongCa() == null
-                        || !maPC.equals(h.getPhanCongCa().getMaPhanCong())) {
-                    continue;
-                }
+            for (HoaDon h : hoaDonTrongCa) {
                 List<ChiTietHoaDon> ct = ctHdBus.getTheoHoaDon(h.getMaHoaDon());
                 double tongHD = h.getTongThanhToan(ct);
                 String tt = h.getTrangThaiThanhToan();
@@ -385,11 +375,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
 
             List<Double> dsHoanTM = new ArrayList<>();
             int soPhieuHoanTM = 0;
-            for (PhieuDoiTra p : dtBus.getAllPhieuDoiTra()) {
-                if (p.getPhanCongHoanTien() == null
-                        || !maPC.equals(p.getPhanCongHoanTien().getMaPhanCong())) {
-                    continue;
-                }
+            for (PhieuDoiTra p : dtBus.timTheoPhanCongHoanTien(maPC)) {
                 if (!"Hoàn tất".equals(p.getTrangThai())) {
                     continue;
                 }
@@ -419,7 +405,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
                             tg == null ? "" : tg.format(DINH_DANG_GIO_GD),
                             "Hoàn đổi trả",
                             p.getMaPhieuDoiTra(),
-                            htGoc.isEmpty() ? "—" : ("Theo HĐ " + htGoc),
+                            htGoc.isEmpty() ? "—" : ("Theo hóa đơn " + htGoc),
                             p.isChoDoiSoatChi() ? "Chờ đối soát chi" : p.getTrangThai(),
                             dinhDangTienViet(tienHoan) + " đ",
                             anhHuongKet
@@ -458,7 +444,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
             lblThuTienMat.setText(dinhDangTienViet(thuTM) + " đ");
             lblMoTaThuTM.setText(
                     soDonTM
-                            + " HĐ tiền mặt"
+                            + " hóa đơn tiền mặt"
                             + (soDonQR > 0
                                     ? (" · QR ngoài két: " + dinhDangTienViet(tongThuQR) + " đ")
                                     : " (QR không vào két)"));
@@ -475,11 +461,11 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
                             + danhSachDongGD.size()
                             + " chứng từ ("
                             + soDonTM
-                            + " HĐ tiền mặt, "
+                            + " hóa đơn tiền mặt, "
                             + soDonQR
-                            + " HĐ QR, "
+                            + " hóa đơn QR, "
                             + soPhieuHoanTM
-                            + " hoàn TM)");
+                            + " hoàn tiền mặt)");
             lblCanhBao.setText(" ");
             btnKetCa.setEnabled(true);
 
@@ -538,6 +524,33 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
             }
 
             PhanCongCa_BUS pcBus = new PhanCongCa_BUS();
+            int soDonNhap = pcBus.demDonNhapTrongCa(caDangMo.getMaPhanCong());
+            if (soDonNhap > 0) {
+                Object[] luaChon = {
+                    "Hủy " + soDonNhap + " đơn nháp & tiếp tục kết ca", "Quay lại xử lý"
+                };
+                int chon =
+                        JOptionPane.showOptionDialog(
+                                this,
+                                "Ca hiện tại còn "
+                                        + soDonNhap
+                                        + " hóa đơn nháp (Chưa thanh toán).\n"
+                                        + "Cần thanh toán hoặc hủy hết đơn nháp trước khi kết ca để tránh giữ khóa Serial.",
+                                "Còn đơn nháp chưa xử lý",
+                                JOptionPane.YES_NO_OPTION,
+                                JOptionPane.WARNING_MESSAGE,
+                                null,
+                                luaChon,
+                                luaChon[1]);
+                if (chon != 0) {
+                    return;
+                }
+                new HoaDon_BUS().huyTatCaDonNhapTrongCa(caDangMo.getMaPhanCong(), tk);
+                taiDuLieu();
+                if (caDangMo == null) {
+                    return;
+                }
+            }
             double tienLyThuyet = pcBus.tienLyThuyet(caDangMo.getMaPhanCong(), tk);
 
             CaLamViec caLV = caDangMo.getCaLamViec();
@@ -567,9 +580,9 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
                             + tenQuay
                             + "\nQuỹ đầu ca: "
                             + dinhDangTienViet(cacheQuyDau)
-                            + " đ   |   Thu TM: +"
+                            + " đ   |   Thu tiền mặt: +"
                             + dinhDangTienViet(cacheThuTM)
-                            + " đ   |   Hoàn TM: -"
+                            + " đ   |   Hoàn tiền mặt: -"
                             + dinhDangTienViet(cacheHoanTM)
                             + " đ";
 
@@ -577,7 +590,7 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
             int[] soToCuoiCa = !caDangMo.coGiuKet() ? new int[PhanCongCa.MENH_GIA.length] :
                     DangNhap_GUI.hienHopThoaiKiemDemMenhGia(
                             this,
-                            "Kết ca & Kiểm đếm 9 mệnh giá cuối ca",
+                            "Kết ca & Kiểm tiền cuối ca",
                             thongTin,
                             Double.valueOf(tienLyThuyet),
                             giaiTrinh);
@@ -624,9 +637,6 @@ public class CaHienTai_GUI extends JPanel implements ActionListener {
     }
 
     private static String dinhDangTienViet(double soTien) {
-        DecimalFormatSymbols sym = DecimalFormatSymbols.getInstance(Locale.US);
-        sym.setGroupingSeparator('.');
-        sym.setDecimalSeparator(',');
-        return new DecimalFormat("#,##0.##", sym).format(InHoaDon.tron(soTien));
+        return InHoaDon.tien(soTien);
     }
 }
