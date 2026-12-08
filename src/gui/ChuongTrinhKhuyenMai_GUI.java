@@ -1,9 +1,8 @@
 package gui;
 
-import connectDB.ConnectDB;
-
 import bus.ChuongTrinhKhuyenMai_BUS;
 import bus.Dashboard_BUS;
+import bus.SaoLuu_BUS;
 import bus.SanPham_BUS;
 
 import entity.ChuongTrinhKhuyenMai;
@@ -87,7 +86,7 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
     private final JComboBox<String> cboLocLoai =
             new JComboBox<>(
                     new String[] {
-                        "Tất cả loại KM",
+                        "Tất cả loại khuyến mãi",
                         "Giảm theo %",
                         "Giảm tiền trực tiếp",
                         "Mua sản phẩm tặng sản phẩm"
@@ -113,13 +112,13 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
 
     private final DefaultTableModel model =
             GiaoDien.model(
-                    "Mã KM",
+                    "Mã khuyến mãi",
                     "Tên chương trình",
                     "Mục tiêu kinh doanh",
-                    "Loại KM",
+                    "Loại khuyến mãi",
                     "Ưu đãi",
                     "Đơn tối thiểu",
-                    "Phạm vi SP",
+                    "Phạm vi sản phẩm",
                     "Hiệu lực",
                     "Trạng thái");
     private final JTable table = taoBang(model);
@@ -131,19 +130,19 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
         GiaoDien.boCuc(this);
 
         txtTim.setToolTipText(
-                "Tìm theo mã KM, tên chương trình, mục tiêu kinh doanh hoặc mã sản phẩm áp dụng");
+                "Tìm theo mã khuyến mãi, tên chương trình, mục tiêu kinh doanh hoặc mã sản phẩm áp dụng");
 
         JPanel thanhLoc =
                 GiaoDien.form(
                         3,
-                        "Từ khóa tìm kiếm (Mã KM / Tên / Mục tiêu / Mã SP)",
+                        "Từ khóa tìm kiếm (Mã khuyến mãi / Tên / Mục tiêu / Mã sản phẩm)",
                         txtTim,
                         "Loại khuyến mãi",
                         cboLocLoai,
                         "Trạng thái",
                         cboLocTrangThai);
 
-        JPanel dongLocPhu = taoDong(btnTim, btnBoLoc, lblSoLuong);
+        JPanel dongLocPhu = taoDong(btnBoLoc, lblSoLuong);
 
         JPanel vungTrungTam = new JPanel(new BorderLayout(0, 10));
         vungTrungTam.setOpaque(false);
@@ -169,7 +168,7 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
             btnXoa.setToolTipText("Chỉ Quản lý (ADMIN) được xóa chương trình khuyến mãi");
         }
 
-        btnTim.addActionListener(this);
+        GiaoDien.ganLocTuDong(txtTim, 180, this::loadDataToTable);
         btnBoLoc.addActionListener(this);
         btnMoi.addActionListener(this);
         btnSua.addActionListener(this);
@@ -335,7 +334,7 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
             if (km.getDsMaSanPham().size() > gioiHan) {
                 ds.append(" (+")
                         .append(km.getDsMaSanPham().size() - gioiHan)
-                        .append(" SP khác)");
+                        .append(" sản phẩm khác)");
             }
             spApDung = "Áp dụng cho: " + ds.toString();
         }
@@ -529,8 +528,8 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
 
         JButton btnLocBanCham = GiaoDien.nutVang("Lọc hàng bán chậm / tồn nhiều");
         JButton btnApDungLocSP = taoNut("Lọc theo điều kiện");
-        JButton btnHienTatCaSP = taoNut("Hiện tất cả SP");
-        JButton btnChonTatCaLoc = GiaoDien.nutChinh("Chọn tất cả SP đang lọc");
+        JButton btnHienTatCaSP = taoNut("Hiện tất cả sản phẩm");
+        JButton btnChonTatCaLoc = GiaoDien.nutChinh("Chọn tất cả sản phẩm đang lọc");
         JButton btnBoChonTatCa = taoNut("Bỏ chọn tất cả");
 
         btnChonTatCaLoc.setEnabled(laAdmin);
@@ -543,8 +542,8 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
                 new DefaultTableModel(
                         new String[] {
                             "[x] Áp dụng",
-                            "Mã SP",
-                            "Tên SP",
+                            "Mã sản phẩm",
+                            "Tên sản phẩm",
                             "Hãng",
                             "Loại",
                             "Tồn hiện tại",
@@ -577,14 +576,14 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
                 () -> {
                     if (radToanBo.isSelected()) {
                         lblTrangThaiChonSP.setText(
-                                "Phạm vi: Áp dụng toàn bộ sản phẩm cửa hàng (không giới hạn danh sách mã SP).");
+                                "Phạm vi: Áp dụng toàn bộ sản phẩm cửa hàng (không giới hạn danh sách mã sản phẩm).");
                     } else {
                         lblTrangThaiChonSP.setText(
                                 "Đã tích chọn: "
                                         + dsMaSPDaChon.size()
                                         + " sản phẩm áp dụng khuyến mãi (đang hiển thị "
                                         + modelSP.getRowCount()
-                                        + " SP trên bảng lọc).");
+                                        + " sản phẩm trên bảng lọc).");
                     }
                     boolean choPhepChon = laAdmin && radChonLoc.isSelected();
                     btnChonTatCaLoc.setEnabled(choPhepChon);
@@ -733,9 +732,47 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
         txtNgayKetThuc.setEditable(laAdmin);
         cbTrangThai.setEnabled(laAdmin);
 
-        cbLoaiKM.addActionListener(ev -> capNhatOTheoLoai.run());
+        cbLoaiKM.addActionListener(
+                ev -> {
+                    capNhatOTheoLoai.run();
+                    Object capNhatDoc = txtGiaTriGiam.getClientProperty("capNhatDocTien");
+                    if (capNhatDoc instanceof Runnable) ((Runnable) capNhatDoc).run();
+                });
         radChonLoc.addActionListener(ev -> capNhatNhanPhamVi.run());
         radToanBo.addActionListener(ev -> capNhatNhanPhamVi.run());
+
+        final List<String[]> dsCapSP = new ArrayList<>();
+        try {
+            for (SanPham spItem : new SanPham_BUS().getAllSanPham()) {
+                dsCapSP.add(new String[] {spItem.getLoaiHang(), spItem.getThuongHieu()});
+            }
+        } catch (Exception ignore) {
+        }
+        final boolean[] dangLienDong = {false};
+        cbLocLoaiSP.addActionListener(
+                ev -> {
+                    if (dangLienDong[0]) return;
+                    dangLienDong[0] = true;
+                    try {
+                        GiaoDien.dongBoLienDongLoaiVaHang(dsCapSP, cbLocLoaiSP, cbLocHangSP, true);
+                    } finally {
+                        dangLienDong[0] = false;
+                    }
+                    taiBangSanPhamTonKho.run();
+                });
+        cbLocHangSP.addActionListener(
+                ev -> {
+                    if (dangLienDong[0]) return;
+                    dangLienDong[0] = true;
+                    try {
+                        GiaoDien.dongBoLienDongLoaiVaHang(dsCapSP, cbLocLoaiSP, cbLocHangSP, false);
+                    } finally {
+                        dangLienDong[0] = false;
+                    }
+                    taiBangSanPhamTonKho.run();
+                });
+        GiaoDien.ganLocTuDong(txtTuoiTonToiThieu, 220, taiBangSanPhamTonKho);
+        GiaoDien.ganLocTuDong(txtBan30NgayToiDa, 220, taiBangSanPhamTonKho);
 
         btnLocBanCham.addActionListener(
                 ev -> {
@@ -743,11 +780,16 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
                     txtBan30NgayToiDa.setText("2");
                     taiBangSanPhamTonKho.run();
                 });
-        btnApDungLocSP.addActionListener(ev -> taiBangSanPhamTonKho.run());
         btnHienTatCaSP.addActionListener(
                 ev -> {
-                    cbLocLoaiSP.setSelectedIndex(0);
-                    cbLocHangSP.setSelectedIndex(0);
+                    dangLienDong[0] = true;
+                    try {
+                        napBoLocLoaiVaHang(cbLocLoaiSP, cbLocHangSP);
+                        cbLocLoaiSP.setSelectedIndex(0);
+                        cbLocHangSP.setSelectedIndex(0);
+                    } finally {
+                        dangLienDong[0] = false;
+                    }
                     txtTuoiTonToiThieu.setText("0");
                     txtBan30NgayToiDa.setText("");
                     taiBangSanPhamTonKho.run();
@@ -801,30 +843,33 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
         JPanel formUuDai =
                 GiaoDien.form(
                         2,
-                        "Mức giảm (% hoặc VND)",
-                        txtGiaTriGiam,
-                        "Giảm tối đa (VND)",
-                        txtGiamToiDa,
+                        "Mức giảm (% hoặc đ)",
+                        GiaoDien.bocONhapTien(
+                                txtGiaTriGiam,
+                                () -> ChuongTrinhKhuyenMai.GIAM_TIEN.equals(cbLoaiKM.getSelectedItem())),
+                        "Giảm tối đa (đ)",
+                        GiaoDien.bocONhapTien(txtGiamToiDa),
                         "Sản phẩm tặng kèm",
                         cbSanPhamTang,
                         "Số lượng tặng",
                         txtSoLuongTang,
-                        "Đơn tối thiểu (VND)",
-                        txtDonToiThieu,
+                        "Đơn tối thiểu (đ)",
+                        GiaoDien.bocONhapTien(txtDonToiThieu),
                         "Trạng thái",
                         cbTrangThai,
-                        "Ngày bắt đầu (dd/MM/yyyy)",
-                        txtNgayBatDau,
-                        "Ngày kết thúc (dd/MM/yyyy)",
-                        txtNgayKetThuc);
+                        "Ngày bắt đầu",
+                        GiaoDien.oNgay(txtNgayBatDau),
+                        "Ngày kết thúc",
+                        GiaoDien.oNgay(txtNgayKetThuc));
 
         JPanel noiDungPhan1 = GiaoDien.doc(formDau, formUuDai);
         JPanel thePhan1 =
                 GiaoDien.the(
                         "Phần 1 — Mục tiêu kinh doanh & Quy tắc ưu đãi",
                         GiaoDien.cuonForm(noiDungPhan1),
-                        GiaoDien.ghiChu(
-                                "Chọn đúng mục tiêu giải phóng hàng tồn kho trước, sau đó cấu hình mức giảm hoặc quà tặng kèm."));
+                        null);
+        thePhan1.setToolTipText(
+                "Chọn đúng mục tiêu giải phóng hàng tồn kho trước, sau đó cấu hình mức giảm hoặc quà tặng kèm.");
         thePhan1.setMinimumSize(new Dimension(380, 420));
 
         // Dựng giao diện Phần 2
@@ -838,12 +883,11 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
                         cbLocHangSP,
                         "Tuổi tồn tối thiểu (ngày)",
                         txtTuoiTonToiThieu,
-                        "SL bán 30 ngày tối đa",
+                        "Số lượng bán 30 ngày tối đa",
                         txtBan30NgayToiDa);
         JPanel dongNutLocSP =
                 taoDong(
                         btnLocBanCham,
-                        btnApDungLocSP,
                         btnHienTatCaSP,
                         btnChonTatCaLoc,
                         btnBoChonTatCa);
@@ -1126,8 +1170,8 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
     }
 
     private void damBaoKetNoi() throws SQLException {
-        if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-            ConnectDB.getInstance().connect();
+        if (!SaoLuu_BUS.daKetNoiCSDL()) {
+            SaoLuu_BUS.ketNoiCSDL();
         }
     }
 
@@ -1169,9 +1213,7 @@ public class ChuongTrinhKhuyenMai_GUI extends JPanel implements ActionListener {
     }
 
     private String formatGia(double gia) {
-        DecimalFormat df =
-                new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.US));
-        return df.format(gia);
+        return until.InHoaDon.tien(gia);
     }
 
     private JTable taoBang(DefaultTableModel m) {

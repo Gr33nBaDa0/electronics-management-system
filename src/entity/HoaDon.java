@@ -94,6 +94,23 @@ public class HoaDon {
         this.nhanVien = nhanVien;
     }
 
+    private LocalDateTime ngayThanhToan;
+    private Double soTienDaThu;
+
+    public void setSoTienDaThu(Double soTienDaThu) {
+        this.soTienDaThu = soTienDaThu;
+    }
+
+    public boolean apDungLamTronNghin() {
+        return soTienDaThu != null || !"Đã thanh toán".equals(trangThaiThanhToan);
+    }
+
+    public LocalDateTime getNgayThanhToan() { return ngayThanhToan; }
+
+    public void setNgayThanhToan(LocalDateTime ngayThanhToan) {
+        this.ngayThanhToan = ngayThanhToan;
+    }
+
     public LocalDateTime getNgayLap() {
         return ngayLap;
     }
@@ -206,7 +223,25 @@ public class HoaDon {
     }
 
     public double getTongThanhToan(List<ChiTietHoaDon> ds) {
+        if (soTienDaThu != null) return soTienDaThu;
+        double tong = tongTruocLamTron(ds);
+        return apDungLamTronNghin() ? lamTronNghin(tong) : tong;
+    }
+
+    private double tongTruocLamTron(List<ChiTietHoaDon> ds) {
         return lamTronTien(getTongTruocVAT(ds) + getTienVAT(ds));
+    }
+
+    public double getDieuChinhLamTron(List<ChiTietHoaDon> ds) {
+        return lamTronTien(getTongThanhToan(ds) - tongTruocLamTron(ds));
+    }
+
+    public static double lamTronNghin(double soTien) {
+        return Math.floor(lamTronTien(soTien) / 1000.0 + 0.5) * 1000.0;
+    }
+
+    public static boolean laBoiCuaNghin(double soTien) {
+        return Double.isFinite(soTien) && soTien % 1000.0 == 0.0;
     }
 
     public int getDiemDuocCong(List<ChiTietHoaDon> ds) {
@@ -255,7 +290,11 @@ public class HoaDon {
         }
 
         List<Object[]> kq = new ArrayList<>();
-        double tongTienHangMua = getTongTienHang(ds);
+        double sauKM = getTongTienSauKhuyenMai(ds);
+        double giam = getTongGiamKhuyenMai(ds);
+        double hangHopLe = khuyenMai == null ? getTongTienHang(ds) : khuyenMai.tinhTongTienHangHopLe(ds);
+        double luyKeHopLe = 0.0;
+        double giamDaChia = 0.0;
         double tongThanhToan = getTongThanhToan(ds);
         int viTriMuaCuoi = -1;
         for (int i = 0; i < ds.size(); i++) {
@@ -272,14 +311,21 @@ public class HoaDon {
             if (d.isLaQuaTang()) {
                 kq.add(new Object[] {maSP, 0.0});
             } else {
-                luyKeHang = lamTronTien(luyKeHang + d.getTienHang());
+                double tienDong = d.getTienHang();
+                if (hangHopLe > 0 && (khuyenMai == null || khuyenMai.apDungChoSanPham(maSP))) {
+                    luyKeHopLe = lamTronTien(luyKeHopLe + tienDong);
+                    double giamLuyKe = lamTronTien(giam * luyKeHopLe / hangHopLe);
+                    tienDong -= giamLuyKe - giamDaChia;
+                    giamDaChia = giamLuyKe;
+                }
+                luyKeHang = lamTronTien(luyKeHang + tienDong);
                 double muc;
                 if (i == viTriMuaCuoi) {
                     muc = tongThanhToan;
-                } else if (tongTienHangMua <= 0) {
+                } else if (sauKM <= 0) {
                     muc = 0.0;
                 } else {
-                    muc = lamTronTien(tongThanhToan * luyKeHang / tongTienHangMua);
+                    muc = lamTronTien(tongThanhToan * luyKeHang / sauKM);
                 }
                 double phanBoDong = lamTronTien(muc - daPhanBo);
                 kq.add(new Object[] {maSP, phanBoDong});
@@ -298,7 +344,7 @@ public class HoaDon {
     }
 
     public static int tinhDiemSuDungToiDa(double sauGiam, int soDuDiem) {
-        return (int) Math.min(soDuDiem, Math.floor(lamTronTien(sauGiam) / 2000.0));
+        return (int) Math.max(0, Math.min(soDuDiem, Math.floor(lamTronTien(sauGiam) / 2000.0)));
     }
 
     public static double lamTronTien(double n) {
@@ -313,6 +359,19 @@ public class HoaDon {
 
     public static int soSanhTien(double a, double b) {
         return Double.compare(lamTronTien(a), lamTronTien(b));
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof HoaDon)) return false;
+        HoaDon that = (HoaDon) o;
+        return java.util.Objects.equals(maHoaDon, that.maHoaDon);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(maHoaDon);
     }
 
     @Override

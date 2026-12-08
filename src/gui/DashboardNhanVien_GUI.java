@@ -1,13 +1,9 @@
 package gui;
 
-import connectDB.ConnectDB;
-
-import bus.ChiTietHoaDon_BUS;
 import bus.Dashboard_BUS;
 import bus.HoaDon_BUS;
 import bus.PhanCongCa_BUS;
 
-import entity.ChiTietHoaDon;
 import entity.HoaDon;
 import entity.PhanCongCa;
 import entity.SanPham;
@@ -61,14 +57,15 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
     // 1. Bộ chọn thời gian (Ca hiện tại, Hôm nay, 7 ngày qua)
     private final JComboBox<String> cboKy =
             new JComboBox<>(new String[] {"Ca hiện tại", "Hôm nay", "7 ngày qua"});
-    private final JButton btnTai = GiaoDien.nut("Tải lại · F5");
+    private final JButton btnTai = GiaoDien.nut("Tải lại");
     private final JLabel lblCapNhat = GiaoDien.nhan(" ", 12, false, MUTED),
             lblLoi = GiaoDien.nhan(" ", 12, false, ERROR);
 
     // 2. Hàng 5 thẻ KPI (Nổi bật thẻ Tiền mặt trong két ca của nhân viên)
     private final JLabel lblTienKet = new JLabel("—"),
-            lblMoTaKet = GiaoDien.nhan("Quỹ đầu ca + Thu TM − Hoàn TM", 11, true, PRIMARY_DARK),
+            lblMoTaKet = GiaoDien.nhan("Quỹ đầu ca + Thu tiền mặt − Hoàn tiền mặt", 11, true, PRIMARY_DARK),
             thu = new JLabel("—"),
+            lblMoTaThu = GiaoDien.nhan("Thu − Hoàn của bạn (Tiền mặt + QR)", 11, false, MUTED),
             don = new JLabel("—"),
             cho = new JLabel("—"),
             tra = new JLabel("—");
@@ -76,16 +73,15 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
     // 3. Thanh quy trình 4 bước của nhân viên + trạng thái ca trực
     private final JLabel lblViec = GiaoDien.nhan("Đang tải ca làm việc…", 15, true, PRIMARY),
             lblGoiY = GiaoDien.nhan(" ", 12, false, MUTED);
-    private final JButton btnBatDau = GiaoDien.nutChinh("Xem ca"),
-            btnBuoc1 = GiaoDien.nut("1. Mở/Kiểm két ca"),
-            btnBuoc2 = GiaoDien.nutChinh("2. Bán hàng POS"),
+    private final JButton btnBuoc1 = GiaoDien.nut("1. Mở/Kiểm két ca"),
+            btnBuoc2 = GiaoDien.nut("2. Bán hàng POS"),
             btnBuoc3 = GiaoDien.nut("3. Đơn nháp chờ thu"),
             btnBuoc4 = GiaoDien.nut("4. Hoàn tiền đổi trả & Kết ca");
 
     // 4. Bảng công việc chờ + Tab Top SP bán chạy / SP tồn thấp / Lịch cá nhân
     private final JLabel lblTrong = GiaoDien.nhan(" ", 12, false, MUTED);
     private final JButton btnXuLy = GiaoDien.nutChinh("Tiếp tục xử lý"),
-            btnDaySangPOS = GiaoDien.nutChinh("+ Đẩy sang POS"),
+            btnDaySangPOS = GiaoDien.nutChinh("Đẩy sang POS"),
             btnXemBanChay = GiaoDien.nut("Tra cứu chi tiết"),
             btnSP = GiaoDien.nut("Xem sản phẩm"),
             btnXemCa = GiaoDien.nut("Xem ca đã chọn");
@@ -93,8 +89,8 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
     private final DefaultTableModel model =
                     GiaoDien.model("Loại việc", "Mã", "Trạng thái", "Giá trị dự kiến"),
             modelBanChay =
-                    GiaoDien.model("Mã SP", "Sản phẩm", "Đơn giá", "Đã bán", "Tồn"),
-            modelSP = GiaoDien.model("Mã SP", "Sản phẩm", "Tồn", "Chú ý"),
+                    GiaoDien.model("Mã sản phẩm", "Sản phẩm", "Đơn giá", "Đã bán", "Tồn"),
+            modelSP = GiaoDien.model("Mã sản phẩm", "Sản phẩm", "Tồn", "Chú ý"),
             modelCa = GiaoDien.model("Ngày", "Ca", "Giờ", "Trạng thái");
 
     private final JTable table = GiaoDien.bang(model),
@@ -105,8 +101,6 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
     private List<Object[]> congViec = new ArrayList<>(),
             lich = new ArrayList<>(),
             topBanChay = new ArrayList<>();
-    private String caMo;
-    private boolean dangMo;
     private int soTraChoHoan;
 
     public DashboardNhanVien_GUI(TaiKhoan tk, MainFrame main) {
@@ -143,10 +137,24 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
         theKet.setPreferredSize(new Dimension(180, 98));
         theKet.setMinimumSize(new Dimension(145, 94));
 
+        JPanel theThu = new JPanel(new BorderLayout(0, 4));
+        theThu.setBackground(GiaoDien.SURFACE);
+        theThu.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(GiaoDien.BORDER),
+                        new EmptyBorder(8, 12, 8, 12)));
+        thu.setFont(GiaoDien.phong(Font.BOLD, 20));
+        thu.setForeground(PRIMARY);
+        theThu.add(GiaoDien.nhan("Doanh thu kỳ chọn", 13, true, PRIMARY_DARK), BorderLayout.NORTH);
+        theThu.add(thu, BorderLayout.CENTER);
+        theThu.add(lblMoTaThu, BorderLayout.SOUTH);
+        theThu.setPreferredSize(new Dimension(160, 98));
+        theThu.setMinimumSize(new Dimension(135, 94));
+
         JPanel chiSo = new JPanel(new GridLayout(1, 5, 10, 0));
         chiSo.setOpaque(false);
         chiSo.add(theKet);
-        chiSo.add(GiaoDien.soLieu("Doanh thu kỳ chọn", thu, "Thu bán hàng của bạn (TM + QR)"));
+        chiSo.add(theThu);
         chiSo.add(GiaoDien.soLieu("Hóa đơn đã thu", don, "Đơn đã thanh toán theo kỳ"));
         chiSo.add(GiaoDien.soLieu("Đơn nháp chờ thu", cho, "Đơn chưa thanh toán do bạn lập"));
         chiSo.add(GiaoDien.soLieu("Đổi trả chờ hoàn", tra, "Phiếu đã duyệt hoặc chờ bạn đối soát chi"));
@@ -155,7 +163,6 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
         JPanel dongCaVaViec = new JPanel(new BorderLayout(10, 0));
         dongCaVaViec.setOpaque(false);
         dongCaVaViec.add(GiaoDien.doc(lblViec, lblGoiY), BorderLayout.CENTER);
-        dongCaVaViec.add(btnBatDau, BorderLayout.EAST);
 
         JPanel thanhQuyTrinh =
                 GiaoDien.dong(
@@ -203,7 +210,6 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
 
         JButton[] tatCaNut = {
             btnTai,
-            btnBatDau,
             btnBuoc1,
             btnBuoc2,
             btnBuoc3,
@@ -253,9 +259,6 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
 
     public void taiDuLieu() {
         try {
-            if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-                ConnectDB.getInstance().connect();
-            }
             String maNV = tk.getNhanVien().getMaNhanVien();
             Dashboard_BUS bus = new Dashboard_BUS();
             PhanCongCa phanCongDangMo = new PhanCongCa_BUS().timCaDangMoCuaNhanVien(maNV);
@@ -270,7 +273,7 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
                 lblMoTaKet.setText(
                         "Đầu ca "
                                 + InHoaDon.tien(ket[0])
-                                + " + Thu TM "
+                                + " + Thu tiền mặt "
                                 + InHoaDon.tien(ket[1])
                                 + " − Hoàn "
                                 + InHoaDon.tien(ket[2]));
@@ -280,22 +283,39 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
             int luaChonKy = cboKy.getSelectedIndex();
             LocalDate homNay = LocalDate.now();
             Object[] tongHop;
+            double tongThuKy;
+            double tongHoanKy;
+            double doanhThuRongKy;
             if (luaChonKy == 2) {
                 tongHop = bus.tongHopTheoKy(tk, homNay.minusDays(6), homNay, true);
-                thu.setText(InHoaDon.tien(((Number) tongHop[0]).doubleValue()) + " đ");
+                tongThuKy = ((Number) tongHop[0]).doubleValue();
+                tongHoanKy = ((Number) tongHop[1]).doubleValue();
+                doanhThuRongKy = HoaDon.lamTronTien(tongThuKy - tongHoanKy);
                 don.setText(tongHop[2].toString());
             } else if (luaChonKy == 0) {
                 tongHop = bus.tongHopNgay(tk, homNay, true);
                 double[] thuCa =
-                        tinhDoanhThuCaDangMo(
+                        bus.tinhDoanhThuCa(
                                 phanCongDangMo == null ? null : phanCongDangMo.getMaPhanCong());
-                thu.setText(InHoaDon.tien(thuCa[0]) + " đ");
-                don.setText(String.valueOf((int) thuCa[1]));
+                tongThuKy = thuCa[0];
+                tongHoanKy = thuCa[1];
+                doanhThuRongKy = thuCa[2];
+                don.setText(String.valueOf((int) thuCa[3]));
             } else {
                 tongHop = bus.tongHopNgay(tk, homNay, true);
-                thu.setText(InHoaDon.tien(((Number) tongHop[0]).doubleValue()) + " đ");
+                tongThuKy = ((Number) tongHop[0]).doubleValue();
+                tongHoanKy = ((Number) tongHop[1]).doubleValue();
+                doanhThuRongKy = HoaDon.lamTronTien(tongThuKy - tongHoanKy);
                 don.setText(tongHop[2].toString());
             }
+            thu.setText(InHoaDon.tien(doanhThuRongKy) + " đ");
+            lblMoTaThu.setText(
+                    HoaDon.soSanhTien(tongHoanKy, 0.0) > 0
+                            ? "Thu "
+                                    + InHoaDon.tien(tongThuKy)
+                                    + " − Hoàn "
+                                    + InHoaDon.tien(tongHoanKy)
+                            : "Thu − Hoàn của bạn (Tiền mặt + Chuyển khoản QR)");
 
             int soDonNhap = ((Number) tongHop[3]).intValue();
             soTraChoHoan = ((Number) tongHop[6]).intValue();
@@ -374,9 +394,6 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
                     if (choMo == null && "Chưa mở".equals(r[5])) choMo = r;
                 }
             }
-            dangMo = (mo != null || phanCongDangMo != null);
-            caMo = choMo == null ? null : choMo[0].toString();
-
             if (mo != null) {
                 lblViec.setText(
                         "Đang trực: "
@@ -389,14 +406,12 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
                         "Quỹ đầu ca: "
                                 + InHoaDon.tien(((Number) mo[6]).doubleValue())
                                 + " đ · Sẵn sàng bán hàng tại quầy POS.");
-                btnBatDau.setText("Vào Bán hàng POS");
             } else if (phanCongDangMo != null) {
                 lblViec.setText("Đang trực ca: " + phanCongDangMo.getMaPhanCong());
                 lblGoiY.setText(
                         "Quỹ đầu ca: "
                                 + InHoaDon.tien(phanCongDangMo.getTienQuyDauCa())
                                 + " đ · Sẵn sàng bán hàng tại quầy POS.");
-                btnBatDau.setText("Vào Bán hàng POS");
             } else if (choMo != null) {
                 lblViec.setText("Mở " + choMo[2] + " để bắt đầu làm việc");
                 lblGoiY.setText(
@@ -404,7 +419,6 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
                                 + ((LocalTime) choMo[3]).format(GIO)
                                 + "–"
                                 + ((LocalTime) choMo[4]).format(GIO));
-                btnBatDau.setText("Mở ca ngay");
             } else {
                 lblViec.setText(
                         coCa
@@ -414,7 +428,6 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
                         coCa
                                 ? "Kiểm tra lịch sắp tới và các công việc còn chờ."
                                 : "Liên hệ quản lý để được phân công trước khi bán hàng.");
-                btnBatDau.setText("Xem ca trực");
             }
 
             lblCapNhat.setText(
@@ -436,10 +449,6 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
         try {
             if (o == btnTai || o == cboKy) {
                 taiDuLieu();
-            } else if (o == btnBatDau) {
-                if (dangMo) main.moMan("Bán hàng POS");
-                else if (caMo != null) main.moCongViec("Mở ca", caMo);
-                else main.moMan("Ca hiện tại");
             } else if (o == btnBuoc1) {
                 main.moMan("Ca hiện tại");
             } else if (o == btnBuoc2) {

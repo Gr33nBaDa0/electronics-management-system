@@ -14,17 +14,22 @@ import net.sf.jasperreports.engine.JRDataSource;
 import net.sf.jasperreports.engine.JRException;
 import net.sf.jasperreports.engine.JRField;
 import net.sf.jasperreports.engine.JasperCompileManager;
-import net.sf.jasperreports.engine.JasperExportManager;
 import net.sf.jasperreports.engine.JasperFillManager;
 import net.sf.jasperreports.engine.JasperPrint;
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.export.JRPrintServiceExporter;
 import net.sf.jasperreports.export.SimpleExporterInput;
 import net.sf.jasperreports.export.SimplePrintServiceExporterConfiguration;
+import net.sf.jasperreports.swing.JRViewer;
 
+import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Desktop;
+import java.awt.Component;
+import java.awt.Dialog;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Graphics2D;
+import java.awt.Window;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -34,18 +39,32 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
-import java.nio.file.Files;
 import java.sql.SQLException;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import javax.imageio.ImageIO;
 import javax.print.PrintService;
 import javax.print.PrintServiceLookup;
+import javax.print.attribute.HashPrintRequestAttributeSet;
+import javax.print.attribute.PrintRequestAttributeSet;
+import javax.print.attribute.standard.Copies;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
 
 public final class InHoaDon {
     private static final String TEN_CUA_HANG = "SIÊU THỊ ĐIỆN MÁY GREENSMART",
@@ -90,7 +109,7 @@ public final class InHoaDon {
         for (int i = 0; i < ds.size(); i++) {
             ChiTietHoaDon d = ds.get(i);
             String tenSP =
-                    (d.isLaQuaTang() ? "[Quà tặng KM] " : "")
+                    (d.isLaQuaTang() ? "[Quà tặng khuyến mãi] " : "")
                             + d.getSanPham().getTenSanPham();
             s.append(i + 1)
                     .append(". ")
@@ -120,10 +139,17 @@ public final class InHoaDon {
                 .append(tien(h.getTienGiamTuDiem()))
                 .append(" đ)\nThuế GTGT (VAT): ")
                 .append(tien(h.getTienVAT(ds)))
-                .append(" đ\nTỔNG THANH TOÁN: ")
+                .append(" đ\nLàm tròn: ")
+                .append(tienLamTron(h, ds))
+                .append("\nTỔNG THANH TOÁN: ")
                 .append(tien(h.getTongThanhToan(ds)))
                 .append(" đ\n\nCảm ơn Quý khách đã mua sắm tại GreenSmart!");
         return s.toString();
+    }
+
+    private static String tienLamTron(HoaDon h, List<ChiTietHoaDon> ds) {
+        double dieuChinh = h.getDieuChinhLamTron(ds);
+        return (dieuChinh > 0 ? "+" : "") + tien(dieuChinh) + " đ";
     }
 
     private static String tenKhuyenMaiHienThi(HoaDon hd) {
@@ -140,20 +166,6 @@ public final class InHoaDon {
         return "Ưu đãi tại quầy";
     }
 
-    private static HoaDon taoHoaDonTamTuDanhSach(List<ChiTietHoaDon> ds, int diem, double thue) {
-        HoaDon h = new HoaDon();
-        h.setDiemSuDung(diem);
-        h.setThueSuatVAT(thue);
-        if (ds != null && !ds.isEmpty() && ds.get(0) != null && ds.get(0).getHoaDon() != null) {
-            HoaDon goc = ds.get(0).getHoaDon();
-            h.setKhuyenMai(goc.getKhuyenMai());
-            h.setSoTienGiamKM(goc.getSoTienGiamKM());
-        }
-        return h;
-    }
-
-    public static final double MOT_DIEM = 1000.0;
-
     public static double tron(double n) {
         return HoaDon.lamTronTien(n);
     }
@@ -162,47 +174,123 @@ public final class InHoaDon {
         return HoaDon.soSanhTien(a, b);
     }
 
-    public static double tongHang(List<ChiTietHoaDon> ds) {
-        return new HoaDon().getTongTienHang(ds);
+    // Bảng 107 mẫu vạch chuẩn ISO/IEC 15417 Code 128 (Set B) phục vụ in tem sản phẩm và chân bill
+    private static final String[] MAU_CODE128 = {
+        "212222", "222122", "222221", "121223", "121322", "131222", "122213", "122312",
+        "132212", "221213", "221312", "231212", "112232", "122132", "122231", "113222",
+        "123122", "123221", "223211", "221132", "221231", "213212", "223112", "312131",
+        "311222", "321122", "321221", "312212", "322112", "322211", "212123", "212321",
+        "232121", "111323", "131123", "131321", "112313", "132113", "132311", "211313",
+        "231113", "231311", "112133", "112331", "132131", "113123", "113321", "133121",
+        "313121", "211331", "231131", "213113", "213311", "213131", "311123", "311321",
+        "331121", "312113", "312311", "332111", "314111", "221411", "431111", "111224",
+        "111422", "121124", "121421", "141122", "141221", "112214", "112412", "122114",
+        "122411", "142112", "142211", "241211", "221114", "413111", "241112", "134111",
+        "111242", "121142", "121241", "114212", "124112", "124211", "411212", "421112",
+        "421211", "212141", "214121", "412121", "111143", "111341", "131141", "114113",
+        "114311", "411113", "411311", "113141", "114131", "311141", "411131", "211412",
+        "211214", "211232", "2331112"
+    };
+
+    /**
+     * Mã hóa chuỗi ký tự ASCII chuẩn (32..126) sang dãy mô-đun đen ('1') / trắng ('0') theo chuẩn
+     * ISO/IEC 15417 Code 128 Set B.
+     */
+    public static String maHoaCode128B(String noiDung) {
+        if (noiDung == null || noiDung.isEmpty()) {
+            throw new IllegalArgumentException("Chuỗi mã vạch Code128B không được rỗng.");
+        }
+        List<Integer> maKyHieu = new ArrayList<>();
+        maKyHieu.add(104); // Start Code B
+        int tongKiemTra = 104;
+        for (int i = 0; i < noiDung.length(); i++) {
+            char c = noiDung.charAt(i);
+            if (c < 32 || c > 126) {
+                throw new IllegalArgumentException(
+                        "Code128B chỉ hỗ trợ ký tự ASCII in được (32..126): '" + c + "'");
+            }
+            int giaTri = c - 32;
+            maKyHieu.add(giaTri);
+            tongKiemTra += giaTri * (i + 1);
+        }
+        maKyHieu.add(tongKiemTra % 103);
+        maKyHieu.add(106); // Stop pattern
+
+        StringBuilder dayBit = new StringBuilder();
+        for (int idxKyHieu : maKyHieu) {
+            String mau = MAU_CODE128[idxKyHieu];
+            boolean laVachDen = true;
+            for (int j = 0; j < mau.length(); j++) {
+                int doRong = mau.charAt(j) - '0';
+                for (int k = 0; k < doRong; k++) {
+                    dayBit.append(laVachDen ? '1' : '0');
+                }
+                laVachDen = !laVachDen;
+            }
+        }
+        return dayBit.toString();
     }
 
-    public static double sauKhuyenMai(List<ChiTietHoaDon> ds) {
-        return taoHoaDonTamTuDanhSach(ds, 0, 0.0).getTongTienSauKhuyenMai(ds);
-    }
+    /** Vẽ ảnh mã vạch Code128B sắc nét (quiet zone rộng 14 mô-đun) tối ưu cho máy quét 1D Zebex Z-3100. */
+    public static BufferedImage taoAnhCode128B(String maCanVe) {
+        String dayBit = maHoaCode128B(maCanVe);
+        int quietZone = 14;
+        int rongMoDun = 4;
+        int chieuCao = 130;
+        int tongRong = (dayBit.length() + quietZone * 2) * rongMoDun;
 
-    public static int diemToiDa(double sauGiam, int soDu) {
-        return HoaDon.tinhDiemSuDungToiDa(sauGiam, soDu);
-    }
+        BufferedImage img = new BufferedImage(tongRong, chieuCao, BufferedImage.TYPE_BYTE_BINARY);
+        Graphics2D g = img.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, tongRong, chieuCao);
+        g.setColor(Color.BLACK);
 
-    public static double vat(List<ChiTietHoaDon> ds, int diem, double thue) {
-        return taoHoaDonTamTuDanhSach(ds, diem, thue).getTienVAT(ds);
-    }
-
-    public static double phaiTra(List<ChiTietHoaDon> ds, int diem, double thue) {
-        return taoHoaDonTamTuDanhSach(ds, diem, thue).getTongThanhToan(ds);
-    }
-
-    public static int diemCong(double thanhToan) {
-        return HoaDon.tinhDiemDuocCong(thanhToan);
-    }
-
-    public static double luyKe(double giaTri, int daTra, int tongSoLuong) {
-        return entity.ChiTietDoiTra.tienLuyKe(giaTri, daTra, tongSoLuong);
-    }
-
-    public static List<Object[]> phanBo(List<ChiTietHoaDon> ds, int diem, double thue) {
-        return taoHoaDonTamTuDanhSach(ds, diem, thue).phanBoTienThucTra(ds);
+        int i = 0;
+        while (i < dayBit.length()) {
+            if (dayBit.charAt(i) == '1') {
+                int batDau = i;
+                while (i < dayBit.length() && dayBit.charAt(i) == '1') {
+                    i++;
+                }
+                int soMoDunDen = i - batDau;
+                int x = (quietZone + batDau) * rongMoDun;
+                int w = soMoDunDen * rongMoDun;
+                g.fillRect(x, 6, w, chieuCao - 12);
+            } else {
+                i++;
+            }
+        }
+        g.dispose();
+        return img;
     }
 
     public static String tien(double n) {
-        return new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.US))
-                .format(tron(n));
+        DecimalFormatSymbols sym = DecimalFormatSymbols.getInstance(Locale.US);
+        sym.setGroupingSeparator('.');
+        sym.setDecimalSeparator(',');
+        return new DecimalFormat("#,##0", sym).format(Math.round(tron(n)));
     }
 
     public static double soTien(String s) {
-        double giaTri = Double.parseDouble(s.trim().replace(",", ""));
-        if (!Double.isFinite(giaTri) || !Double.isFinite(giaTri * 100.0))
+        if (s == null) {
             throw new NumberFormatException("Số tiền không hợp lệ.");
+        }
+        String sach =
+                s.trim()
+                        .toLowerCase(Locale.ROOT)
+                        .replace("vnd", "")
+                        .replace("vnđ", "")
+                        .replace("đ", "")
+                        .replace(" ", "")
+                        .replace(".", "")
+                        .replace(",", "");
+        if (sach.isEmpty() || !sach.matches("^-?\\d+$")) {
+            throw new NumberFormatException("Số tiền không hợp lệ.");
+        }
+        double giaTri = Double.parseDouble(sach);
+        if (!Double.isFinite(giaTri) || !Double.isFinite(giaTri * 100.0)) {
+            throw new NumberFormatException("Số tiền không hợp lệ.");
+        }
         return tron(giaTri);
     }
 
@@ -308,25 +396,7 @@ public final class InHoaDon {
         }
     }
 
-    public static File xuatFilePDF(String ma) throws Exception {
-        HoaDon h = new bus.HoaDon_BUS().tim(ma);
-        if (h == null || !"Đã thanh toán".equals(h.getTrangThaiThanhToan()))
-            throw new IllegalArgumentException("Chỉ in hóa đơn đã thanh toán.");
-        List<ChiTietHoaDon> ds = new bus.ChiTietHoaDon_BUS().getTheoHoaDon(ma);
-        for (entity.NhanVien nv : new bus.NhanVien_BUS().getAllNhanVien())
-            if (nv.getMaNhanVien().equals(h.getNhanVien().getMaNhanVien())) h.setNhanVien(nv);
-        if (h.getKhachHang() != null)
-            for (entity.KhachHang kh : new bus.KhachHang_BUS().getAllKhachHang())
-                if (kh.getMaKhachHang().equals(h.getKhachHang().getMaKhachHang()))
-                    h.setKhachHang(kh);
-        return xuatFilePDF(h, ds);
-    }
-
-    public static File xuatFilePDF(HoaDon hd, List<ChiTietHoaDon> gioHang) throws Exception {
-        return xuatFilePDF(hd, gioHang, new File("D:/HoaDonGreenSmart"));
-    }
-
-    private static final List<Object[]> KHO_MAU_JASPER = new ArrayList<>();
+    private static final Map<String, JasperReport> KHO_MAU_JASPER = new HashMap<>();
 
     /** Nguồn dữ liệu JRDataSource thuần mảng/List không phụ thuộc cấu trúc khác. */
     private static final class NguonDuLieuBang implements JRDataSource {
@@ -362,11 +432,8 @@ public final class InHoaDon {
     }
 
     private static synchronized JasperReport napMauJasper(String duongDanJrxml) throws Exception {
-        for (int i = 0; i < KHO_MAU_JASPER.size(); i++) {
-            Object[] cap = KHO_MAU_JASPER.get(i);
-            if (duongDanJrxml.equals(cap[0])) {
-                return (JasperReport) cap[1];
-            }
+        if (KHO_MAU_JASPER.containsKey(duongDanJrxml)) {
+            return KHO_MAU_JASPER.get(duongDanJrxml);
         }
         JasperReport mau;
         File tep = new File(duongDanJrxml);
@@ -383,26 +450,8 @@ public final class InHoaDon {
                 mau = JasperCompileManager.compileReport(in);
             }
         }
-        KHO_MAU_JASPER.add(new Object[] {duongDanJrxml, mau});
+        KHO_MAU_JASPER.put(duongDanJrxml, mau);
         return mau;
-    }
-
-    /** Biên dịch/nạp mẫu .jrxml và xuất thẳng ra file PDF bằng JasperReports (LGPL miễn phí). */
-    public static File xuatJasperRaPDF(
-            String duongDanJrxml, String[] tenTruong, List<Object[]> cacDong, File fileDich)
-            throws Exception {
-        if (fileDich == null) {
-            throw new IllegalArgumentException("Đường dẫn lưu PDF không hợp lệ.");
-        }
-        if (fileDich.getParentFile() != null) {
-            Files.createDirectories(fileDich.getParentFile().toPath());
-        }
-        JasperReport mau = napMauJasper(duongDanJrxml);
-        JasperPrint banIn =
-                JasperFillManager.fillReport(
-                        mau, null, new NguonDuLieuBang(tenTruong, cacDong));
-        JasperExportManager.exportReportToPdfFile(banIn, fileDich.getAbsolutePath());
-        return fileDich;
     }
 
     public static boolean laMayInAoLuuFile(String tenMayIn) {
@@ -483,46 +532,48 @@ public final class InHoaDon {
         return PrintServiceLookup.lookupDefaultPrintService();
     }
 
-    /**
-     * Vừa lưu bản PDF cuộn nhiệt (BillNhiet_<ma>.pdf), vừa bắn lệnh in trực tiếp xuống máy in nhiệt
-     * vật lý qua JRPrintServiceExporter nếu máy in hợp lệ.
-     * Trả về Object[3]: [0: File billPdf, 1: Boolean daInRaMayVatLy, 2: String thongDiep].
-     */
-    public static Object[] xuatVaInBillNhiet(
-            String maHoaDon,
-            boolean kho80mm,
-            String tenMayIn,
-            double tienKhachDua,
-            double tienThua,
-            boolean guiLenhMayIn)
+    private static String formatMocThoiGian(HoaDon hd, String dinhDang) {
+        if (hd == null) return "";
+        java.time.LocalDateTime mocThoiGian =
+                hd.getNgayThanhToan() != null ? hd.getNgayThanhToan() : hd.getNgayLap();
+        return mocThoiGian == null ? "" : mocThoiGian.format(DateTimeFormatter.ofPattern(dinhDang));
+    }
+
+    private static HoaDon napHoaDonDayDu(String maHoaDon, boolean batBuocDaThanhToan)
             throws Exception {
         HoaDon hd = new bus.HoaDon_BUS().tim(maHoaDon);
-        if (hd == null || !"Đã thanh toán".equals(hd.getTrangThaiThanhToan())) {
+        if (hd == null) {
+            throw new IllegalArgumentException("Không tìm thấy hóa đơn: " + maHoaDon);
+        }
+        if (batBuocDaThanhToan && !"Đã thanh toán".equals(hd.getTrangThaiThanhToan())) {
             throw new IllegalArgumentException("Chỉ in phiếu cho hóa đơn đã thanh toán.");
         }
-        List<ChiTietHoaDon> gioHang = new bus.ChiTietHoaDon_BUS().getTheoHoaDon(maHoaDon);
-        for (entity.NhanVien nv : new bus.NhanVien_BUS().getAllNhanVien()) {
-            if (nv.getMaNhanVien().equals(hd.getNhanVien().getMaNhanVien())) hd.setNhanVien(nv);
-        }
-        if (hd.getKhachHang() != null) {
-            for (entity.KhachHang kh : new bus.KhachHang_BUS().getAllKhachHang()) {
-                if (kh.getMaKhachHang().equals(hd.getKhachHang().getMaKhachHang())) {
-                    hd.setKhachHang(kh);
+        if (hd.getNhanVien() != null && hd.getNhanVien().getMaNhanVien() != null) {
+            for (entity.NhanVien nv : new bus.NhanVien_BUS().getAllNhanVien()) {
+                if (nv.getMaNhanVien().equals(hd.getNhanVien().getMaNhanVien())) {
+                    hd.setNhanVien(nv);
+                    break;
                 }
             }
         }
-
-        File folder = new File("D:/HoaDonGreenSmart");
-        try {
-            Files.createDirectories(folder.toPath());
-        } catch (Exception ex) {
-            folder = new File("HoaDonGreenSmart");
-            Files.createDirectories(folder.toPath());
+        if (hd.getKhachHang() != null && hd.getKhachHang().getMaKhachHang() != null) {
+            entity.KhachHang kh =
+                    new bus.KhachHang_BUS().timTheoMa(hd.getKhachHang().getMaKhachHang());
+            if (kh != null) {
+                hd.setKhachHang(kh);
+            }
         }
-        String maSach = hd.getMaHoaDon().replaceAll("[^A-Za-z0-9_-]", "_");
-        File fileBillPdf =
-                new File(folder, "BillNhiet_" + (kho80mm ? "80mm_" : "58mm_") + maSach + ".pdf");
+        return hd;
+    }
 
+    /** Tạo đối tượng JasperPrint cho Bill nhiệt K80 (80mm) hoặc K58 (58mm) kèm mã vạch Code128B ở chân bill. */
+    public static JasperPrint taoBanInBillNhiet(
+            HoaDon hd,
+            List<ChiTietHoaDon> gioHang,
+            boolean kho80mm,
+            double tienKhachDua,
+            double tienThua)
+            throws Exception {
         String tenKH = hd.getKhachHang() == null ? "Khách lẻ" : hd.getKhachHang().getHoTen();
         if (tenKH == null || tenKH.isBlank()) tenKH = "Khách thành viên";
         String sdtKH = hd.getKhachHang() == null ? "" : hd.getKhachHang().getSoDienThoai();
@@ -532,10 +583,7 @@ public final class InHoaDon {
             tenNV = "Thu ngân tại quầy";
         }
         String pttt = hd.getHinhThucThanhToan() == null ? "Tiền mặt" : hd.getHinhThucThanhToan();
-        String ngayStr =
-                hd.getNgayLap() == null
-                        ? ""
-                        : hd.getNgayLap().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+        String ngayStr = formatMocThoiGian(hd, "dd/MM/yyyy HH:mm");
         String tenKM = tenKhuyenMaiHienThi(hd);
 
         double tienHang = hd.getTongTienHang(gioHang);
@@ -543,6 +591,8 @@ public final class InHoaDon {
         double tienDiem = hd.getTienGiamTuDiem();
         double tienVAT = hd.getTienVAT(gioHang);
         double thanhToan = hd.getTongThanhToan(gioHang);
+        String thueSuat = tien(hd.getThueSuatVAT() * 100.0);
+        String nhanVAT = kho80mm ? ("Thuế VAT (" + thueSuat + "%):") : ("VAT (" + thueSuat + "%):");
 
         String dongTienKhach;
         if ("Tiền mặt".equals(pttt) && tienKhachDua > 0) {
@@ -554,6 +604,15 @@ public final class InHoaDon {
                             + " đ";
         } else {
             dongTienKhach = "Hình thức: " + pttt + " (Đã thu đủ)";
+        }
+
+        BufferedImage anhMaVachHD = null;
+        if (hd.getMaHoaDon() != null && !hd.getMaHoaDon().trim().isEmpty()) {
+            try {
+                anhMaVachHD = taoAnhCode128B(hd.getMaHoaDon().trim());
+            } catch (Exception ignore) {
+                anhMaVachHD = null;
+            }
         }
 
         String[] tenTruong = {
@@ -572,8 +631,11 @@ public final class InHoaDon {
             "giamKhuyenMai",
             "diemSuDung",
             "vat",
+            "nhanVAT",
+            "dieuChinhLamTron",
             "tongThanhToan",
-            "dongTienKhach"
+            "dongTienKhach",
+            "anhMaVachHD"
         };
 
         List<Object[]> cacDong = new ArrayList<>();
@@ -585,7 +647,7 @@ public final class InHoaDon {
                             + (ct.isLaQuaTang() ? "[Quà tặng] " : "")
                             + ct.getSanPham().getTenSanPham();
             if (ct.getDanhSachSerial() != null && !ct.getDanhSachSerial().trim().isEmpty()) {
-                moTaSP += "\n   IMEI/SN: " + ct.getDanhSachSerial().trim().replace(";", "; ");
+                moTaSP += "\n   IMEI/Serial: " + ct.getDanhSachSerial().trim().replace(";", "; ");
             }
             String dongSL =
                     "   "
@@ -597,7 +659,11 @@ public final class InHoaDon {
             cacDong.add(
                     new Object[] {
                         TEN_CUA_HANG,
-                        DIA_CHI_CUA_HANG + "\nĐT: " + SDT_CUA_HANG + " · MST: " + MST_CUA_HANG,
+                        DIA_CHI_CUA_HANG
+                                + "\nĐiện thoại: "
+                                + SDT_CUA_HANG
+                                + " · Mã số thuế: "
+                                + MST_CUA_HANG,
                         hd.getMaHoaDon(),
                         ngayStr,
                         khachHienThi,
@@ -611,8 +677,11 @@ public final class InHoaDon {
                         (giamGia == 0 ? "0 đ" : "-" + tien(giamGia) + " đ"),
                         (tienDiem == 0 ? "0 đ" : "-" + tien(tienDiem) + " đ"),
                         tien(tienVAT) + " đ",
+                        nhanVAT,
+                        tienLamTron(hd, gioHang),
                         tien(thanhToan) + " đ",
-                        dongTienKhach
+                        dongTienKhach,
+                        anhMaVachHD
                     });
         }
 
@@ -621,201 +690,225 @@ public final class InHoaDon {
                         ? "resource/report/HoaDonBillNhiet80.jrxml"
                         : "resource/report/HoaDonBillNhiet58.jrxml";
         JasperReport mau = napMauJasper(mauJrxml);
-        JasperPrint banIn =
-                JasperFillManager.fillReport(mau, null, new NguonDuLieuBang(tenTruong, cacDong));
-        JasperExportManager.exportReportToPdfFile(banIn, fileBillPdf.getAbsolutePath());
+        return JasperFillManager.fillReport(mau, null, new NguonDuLieuBang(tenTruong, cacDong));
+    }
 
-        if (!guiLenhMayIn) {
-            return new Object[] {fileBillPdf, Boolean.FALSE, "Đã xuất file Bill nhiệt PDF."};
-        }
-
+    /** Gửi lệnh in trực tiếp đối tượng JasperPrint ra máy in vật lý theo số bản chỉ định. */
+    public static String inBanInRaMay(JasperPrint banIn, String tenMayIn, int soBan)
+            throws Exception {
         PrintService dichVu = timDichVuMayIn(tenMayIn);
         if (dichVu == null) {
-            return new Object[] {
-                fileBillPdf,
-                Boolean.FALSE,
-                "Chưa phát hiện máy in trên Windows — đã lưu sẵn bản Bill 80mm tại: "
-                        + fileBillPdf.getAbsolutePath()
-            };
+            throw new IllegalStateException("Chưa phát hiện máy in nào trên Windows.");
         }
         if (laMayInAoLuuFile(dichVu.getName())) {
-            return new Object[] {
-                fileBillPdf,
-                Boolean.FALSE,
-                "Máy đang trỏ tới máy in ảo ("
-                        + dichVu.getName()
-                        + ") — đã xuất sẵn bản Bill nhiệt xem trước tại: "
-                        + fileBillPdf.getAbsolutePath()
-            };
+            throw new IllegalStateException(
+                    "Máy đang chọn là máy in ảo ("
+                            + dichVu.getName()
+                            + "). Hãy dùng nút Lưu PDF hoặc chọn máy in vật lý.");
         }
+        int copies = Math.max(1, Math.min(5, soBan));
+        PrintRequestAttributeSet thuocTinh = new HashPrintRequestAttributeSet();
+        thuocTinh.add(new Copies(copies));
 
         JRPrintServiceExporter exporter = new JRPrintServiceExporter();
         exporter.setExporterInput(new SimpleExporterInput(banIn));
         SimplePrintServiceExporterConfiguration cfg = new SimplePrintServiceExporterConfiguration();
         cfg.setPrintService(dichVu);
+        cfg.setPrintRequestAttributeSet(thuocTinh);
         cfg.setDisplayPageDialog(Boolean.FALSE);
         cfg.setDisplayPrintDialog(Boolean.FALSE);
         exporter.setConfiguration(cfg);
         exporter.exportReport();
-
-        return new Object[] {
-            fileBillPdf,
-            Boolean.TRUE,
-            "Đã bắn lệnh in bill thẳng ra máy in: " + dichVu.getName()
-        };
+        return "Đã gửi lệnh in (" + copies + " bản) tới máy in: " + dichVu.getName();
     }
 
-    public static File xuatFilePDF(HoaDon hd, List<ChiTietHoaDon> gioHang, File thuMucLuu)
+    /** Mở hộp thoại xem trước trực tiếp (JRViewer) cho hóa đơn đã thanh toán theo mã. */
+    public static void hienHopThoaiXemTruocVaInHoaDon(
+            Component parent, String maHoaDon, double tienKhachDua, double tienThua)
             throws Exception {
-        if (hd == null || !"Đã thanh toán".equals(hd.getTrangThaiThanhToan()))
-            throw new IllegalArgumentException("Chỉ in hóa đơn đã thanh toán.");
-        File folder = thuMucLuu == null ? new File("D:/HoaDonGreenSmart") : thuMucLuu;
-        Files.createDirectories(folder.toPath());
-        String ma = hd.getMaHoaDon().replaceAll("[^A-Za-z0-9_-]", "_");
-        File file = new File(folder, "HoaDon_" + ma + ".pdf");
-
-        String tenKH = hd.getKhachHang() == null ? "Khách lẻ" : hd.getKhachHang().getHoTen();
-        if (tenKH == null || tenKH.isBlank()) tenKH = "Khách thành viên";
-        String sdtKH = hd.getKhachHang() == null ? "" : hd.getKhachHang().getSoDienThoai();
-        String khachHienThi =
-                tenKH + (sdtKH == null || sdtKH.isBlank() ? "" : "  |  SĐT: " + sdtKH);
-        String tenNV = hd.getNhanVien() == null ? "Thu ngân" : hd.getNhanVien().getHoTen();
-        if (tenNV == null || tenNV.isBlank()) {
-            tenNV = "Thu ngân tại quầy";
-        }
-        String pttt = hd.getHinhThucThanhToan() == null ? "Tiền mặt" : hd.getHinhThucThanhToan();
-        String ngayStr =
-                hd.getNgayLap() == null
-                        ? ""
-                        : hd.getNgayLap()
-                                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
-        String tenKM = tenKhuyenMaiHienThi(hd);
-
-        double tienHang = hd.getTongTienHang(gioHang);
-        double giamGia = hd.getTongGiamKhuyenMai(gioHang);
-        double tienDiem = hd.getTienGiamTuDiem();
-        double truocVAT = hd.getTongTruocVAT(gioHang);
-        double tienVAT = hd.getTienVAT(gioHang);
-        double thanhToan = hd.getTongThanhToan(gioHang);
-        String thueSuat = tien(hd.getThueSuatVAT() * 100.0);
-
-        String nhanKM =
-                hd.getKhuyenMai() == null ? "Giảm khuyến mãi: " : "Khuyến mãi (" + tenKM + "): ";
-        String giamKMStr = (giamGia == 0 ? "" : "-") + tien(giamGia) + " VND";
-        String diemStr =
-                "Điểm sử dụng ("
-                        + hd.getDiemSuDung()
-                        + " điểm): "
-                        + (tienDiem == 0 ? "" : "-")
-                        + tien(tienDiem)
-                        + " VND";
-        String vatStr = "VAT (" + thueSuat + "%): " + tien(tienVAT) + " VND";
-
-        BufferedImage anhQR = null;
-        if (pttt.toLowerCase(Locale.ROOT).contains("qr") && thanhToan > 0) {
-            try {
-                anhQR = taoQR(hd.getMaHoaDon(), thanhToan);
-            } catch (Exception ignore) {
-                anhQR = null;
-            }
-        }
-
-        String[] tenTruong = {
-            "cuaHang",
-            "diaChiSDT",
-            "maHoaDon",
-            "ngayLap",
-            "khachHang",
-            "nhanVien",
-            "thanhToan",
-            "trangThai",
-            "khuyenMai",
-            "stt",
-            "tenSanPham",
-            "soLuong",
-            "donGia",
-            "thanhTien",
-            "tongTienHang",
-            "nhanKhuyenMai",
-            "giamKhuyenMai",
-            "diemSuDung",
-            "truocVAT",
-            "vat",
-            "tongThanhToan",
-            "anhQR"
-        };
-
-        List<Object[]> cacDong = new ArrayList<>();
-        for (int i = 0; i < gioHang.size(); i++) {
-            ChiTietHoaDon ct = gioHang.get(i);
-            String moTaSP =
-                    (ct.isLaQuaTang() ? "[Quà tặng KM] " : "")
-                            + ct.getSanPham().getTenSanPham();
-            if (ct.getDanhSachSerial() != null && !ct.getDanhSachSerial().trim().isEmpty()) {
-                moTaSP += "\nIMEI/Serial: " + ct.getDanhSachSerial().trim().replace(";", "; ");
-            }
-            if (ct.getSanPham().getThoiHanBaoHanh() > 0) {
-                moTaSP += "\nBảo hành chính hãng: " + ct.getSanPham().getThoiHanBaoHanh() + " tháng";
-            }
-            String donGiaTxt = ct.isLaQuaTang() ? "0 đ" : tien(ct.getDonGia()) + " đ";
-            String thanhTienTxt = ct.isLaQuaTang() ? "0 đ" : tien(ct.getTienHang()) + " đ";
-
-            cacDong.add(
-                    new Object[] {
-                        TEN_CUA_HANG,
-                        "Địa chỉ: "
-                                + DIA_CHI_CUA_HANG
-                                + "  |  ĐT: "
-                                + SDT_CUA_HANG
-                                + "  |  MST: "
-                                + MST_CUA_HANG,
-                        hd.getMaHoaDon(),
-                        ngayStr,
-                        khachHienThi,
-                        tenNV,
-                        pttt,
-                        hd.getTrangThaiThanhToan(),
-                        tenKM,
-                        String.valueOf(i + 1),
-                        moTaSP,
-                        String.valueOf(ct.getSoLuong()),
-                        donGiaTxt,
-                        thanhTienTxt,
-                        tien(tienHang) + " VND",
-                        nhanKM,
-                        giamKMStr,
-                        diemStr,
-                        tien(truocVAT) + " VND",
-                        vatStr,
-                        tien(thanhToan) + " VND",
-                        anhQR
-                    });
-        }
-
-        return xuatJasperRaPDF("resource/report/HoaDonBanHang.jrxml", tenTruong, cacDong, file);
+        HoaDon hd = napHoaDonDayDu(maHoaDon, false);
+        List<ChiTietHoaDon> gioHang = new bus.ChiTietHoaDon_BUS().getTheoHoaDon(maHoaDon);
+        boolean daThanhToan = "Đã thanh toán".equals(hd.getTrangThaiThanhToan());
+        hienHopThoaiXemTruocVaInHoaDon(parent, hd, gioHang, tienKhachDua, tienThua, daThanhToan);
     }
 
-    public static boolean moFilePDF(File file) throws IOException {
-        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN))
-            return false;
-        Desktop.getDesktop().open(file);
-        return true;
+    /**
+     * Hộp thoại xem trước bản in trực tiếp bằng JasperReports JRViewer: hỗ trợ đổi mượt giữa Bill
+     * nhiệt 80mm / Bill nhiệt 58mm / Hóa đơn A4, chọn máy in Windows, số bản (1-5), in ngay hoặc
+     * lưu PDF.
+     */
+    public static void hienHopThoaiXemTruocVaInHoaDon(
+            Component parent,
+            HoaDon hd,
+            List<ChiTietHoaDon> gioHang,
+            double tienKhachDua,
+            double tienThua,
+            boolean choPhepInVaLuu)
+            throws Exception {
+        if (hd == null || gioHang == null || gioHang.isEmpty()) {
+            throw new IllegalArgumentException("Hóa đơn chưa có dòng sản phẩm để xem trước.");
+        }
+        Window chu = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        if (chu == null && parent instanceof Window) {
+            chu = (Window) parent;
+        }
+        JDialog dlg =
+                new JDialog(
+                        chu,
+                        "Xem trước & In phiếu thanh toán — " + hd.getMaHoaDon(),
+                        Dialog.ModalityType.APPLICATION_MODAL);
+        dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+
+        JPanel root = new JPanel(new BorderLayout(0, 8));
+        root.setBackground(GiaoDien.BACKGROUND);
+        root.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+
+        JComboBox<String> cboMau =
+                new JComboBox<>(new String[] {"Bill nhiệt 80mm (K80)", "Bill nhiệt 58mm (K58)"});
+        int khoMacDinh = ThietLap.docInt("print.paper", 80, 58, 80);
+        cboMau.setSelectedIndex(khoMacDinh == 58 ? 1 : 0);
+
+        JComboBox<String> cboMayIn = new JComboBox<>();
+        List<String> dsMay = danhSachTenMayIn();
+        if (dsMay.isEmpty()) {
+            cboMayIn.addItem("(Chưa cắm máy in)");
+        } else {
+            for (int i = 0; i < dsMay.size(); i++) {
+                cboMayIn.addItem(dsMay.get(i));
+            }
+        }
+        cboMayIn.setPreferredSize(new Dimension(210, 32));
+
+        JSpinner spnSoBan = new JSpinner(new SpinnerNumberModel(1, 1, 5, 1));
+        spnSoBan.setPreferredSize(new Dimension(56, 32));
+
+        JButton btnInNgay = GiaoDien.nutChinh("In ngay");
+        JButton btnDong = GiaoDien.nut("Đóng");
+        btnInNgay.setEnabled(choPhepInVaLuu && !dsMay.isEmpty());
+        if (!choPhepInVaLuu) {
+            btnInNgay.setToolTipText("Xác nhận thanh toán xong để in chính thức.");
+        }
+
+        JPanel thanhCongCu = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        thanhCongCu.setBackground(GiaoDien.SURFACE);
+        thanhCongCu.setBorder(BorderFactory.createLineBorder(GiaoDien.BORDER));
+        thanhCongCu.add(new JLabel("Khổ giấy:"));
+        thanhCongCu.add(cboMau);
+        if (choPhepInVaLuu) {
+            thanhCongCu.add(new JLabel("Máy in:"));
+            thanhCongCu.add(cboMayIn);
+            thanhCongCu.add(new JLabel("Số bản:"));
+            thanhCongCu.add(spnSoBan);
+            thanhCongCu.add(btnInNgay);
+        }
+        thanhCongCu.add(btnDong);
+
+        JPanel khungXem = new JPanel(new BorderLayout());
+        khungXem.setBackground(GiaoDien.SURFACE);
+        khungXem.setBorder(BorderFactory.createLineBorder(GiaoDien.BORDER));
+
+        final JasperPrint[] banInHienTai = {null};
+        Runnable napBanXem =
+                () -> {
+                    try {
+                        boolean kho80 = cboMau.getSelectedIndex() == 0;
+                        try {
+                            ThietLap.luu("print.paper", kho80 ? "80" : "58");
+                        } catch (Exception ignore) {
+                        }
+                        banInHienTai[0] =
+                                taoBanInBillNhiet(hd, gioHang, kho80, tienKhachDua, tienThua);
+                        khungXem.removeAll();
+                        JRViewer viewer = new JRViewer(banInHienTai[0]);
+                        viewer.setZoomRatio(1.15f);
+                        khungXem.add(viewer, BorderLayout.CENTER);
+                        khungXem.revalidate();
+                        khungXem.repaint();
+                    } catch (Exception ex) {
+                        JOptionPane.showMessageDialog(
+                                dlg,
+                                "Không tạo được bản xem trước:\n" + ex.getMessage(),
+                                "Lỗi xem trước",
+                                JOptionPane.ERROR_MESSAGE);
+                    }
+                };
+
+        cboMau.addActionListener(ev -> napBanXem.run());
+        btnInNgay.addActionListener(
+                ev -> {
+                    if (banInHienTai[0] == null) return;
+                    try {
+                        String may =
+                                cboMayIn.getSelectedItem() == null
+                                        ? null
+                                        : cboMayIn.getSelectedItem().toString();
+                        int soBan = ((Number) spnSoBan.getValue()).intValue();
+                        String kq = inBanInRaMay(banInHienTai[0], may, soBan);
+                        JOptionPane.showMessageDialog(
+                                dlg, kq, "In thành công", JOptionPane.INFORMATION_MESSAGE);
+                    } catch (Exception ex) {
+                        JOptionPane.showMessageDialog(
+                                dlg, ex.getMessage(), "Không in được", JOptionPane.WARNING_MESSAGE);
+                    }
+                });
+        btnDong.addActionListener(ev -> dlg.dispose());
+
+        napBanXem.run();
+
+        root.add(thanhCongCu, BorderLayout.NORTH);
+        root.add(khungXem, BorderLayout.CENTER);
+        GiaoDien.trangTri(thanhCongCu);
+        dlg.setContentPane(root);
+        GiaoDien.phimTat(dlg.getRootPane(), "ESCAPE", btnDong);
+        dlg.setSize(860, 680);
+        dlg.setLocationRelativeTo(parent);
+        dlg.setVisible(true);
+    }
+
+    /**
+     * In trực tiếp phiếu thanh toán cuộn nhiệt (80mm/58mm) ra máy in vật lý (không xuất file PDF
+     * lên ổ đĩa). Trả về Object[3]: [0: JasperPrint banIn, 1: Boolean daInRaMayVatLy, 2: String thongDiep].
+     */
+    public static Object[] xuatVaInBillNhiet(
+            String maHoaDon,
+            boolean kho80mm,
+            String tenMayIn,
+            double tienKhachDua,
+            double tienThua,
+            boolean guiLenhMayIn)
+            throws Exception {
+        HoaDon hd = napHoaDonDayDu(maHoaDon, true);
+        List<ChiTietHoaDon> gioHang = new bus.ChiTietHoaDon_BUS().getTheoHoaDon(maHoaDon);
+        JasperPrint banIn = taoBanInBillNhiet(hd, gioHang, kho80mm, tienKhachDua, tienThua);
+
+        if (!guiLenhMayIn) {
+            return new Object[] {banIn, Boolean.FALSE, "Đã tạo bản xem trước bill nhiệt."};
+        }
+
+        PrintService dichVu = timDichVuMayIn(tenMayIn);
+        if (dichVu == null) {
+            return new Object[] {
+                banIn,
+                Boolean.FALSE,
+                "Chưa phát hiện máy in vật lý — mở bản xem trước phiếu thanh toán trên màn hình."
+            };
+        }
+        if (laMayInAoLuuFile(dichVu.getName())) {
+            return new Object[] {
+                banIn,
+                Boolean.FALSE,
+                "Máy đang trỏ tới máy in ảo ("
+                        + dichVu.getName()
+                        + ") — mở bản xem trước phiếu thanh toán trên màn hình."
+            };
+        }
+
+        String kqIn = inBanInRaMay(banIn, dichVu.getName(), 1);
+        return new Object[] {banIn, Boolean.TRUE, kqIn};
     }
 
     private static String docThietLap(String key, String macDinh) {
-        java.util.Properties p = new java.util.Properties();
-        java.nio.file.Path file = java.nio.file.Paths.get("config.properties");
-        if (!java.nio.file.Files.exists(file))
-            file = java.nio.file.Paths.get("config.example.properties");
-        if (!java.nio.file.Files.exists(file)) return macDinh;
-        try (java.io.Reader r = java.nio.file.Files.newBufferedReader(file)) {
-            p.load(r);
-        } catch (java.io.IOException e) {
-            e.printStackTrace();
-            return macDinh;
-        }
-        String v = p.getProperty(key, macDinh);
-        return v == null || v.trim().isEmpty() ? macDinh : v.trim();
+        return ThietLap.doc(key, macDinh);
     }
 
     private InHoaDon() {}

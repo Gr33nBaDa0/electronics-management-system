@@ -10,6 +10,10 @@ public class ChiTietHoaDon {
     private int soLuong;
     private ChuongTrinhKhuyenMai chuongTrinhKhuyenMai;
     private double donGia;
+    private double giaVonLucBan;
+
+    public double getGiaVonLucBan() { return giaVonLucBan; }
+    public void setGiaVonLucBan(double giaVon) { this.giaVonLucBan = giaVon; }
     private boolean laQuaTang;
     private String danhSachSerial;
 
@@ -168,12 +172,33 @@ public class ChiTietHoaDon {
 
     public LocalDate getHanBaoHanhThamKhao() {
         if (hoaDon == null
-                || hoaDon.getNgayLap() == null
+                || hoaDon.getNgayThanhToan() == null
                 || sanPham == null
                 || sanPham.getThoiHanBaoHanh() <= 0) {
             return null;
         }
-        return hoaDon.getNgayLap().toLocalDate().plusMonths(sanPham.getThoiHanBaoHanh());
+        return hoaDon.getNgayThanhToan().toLocalDate().plusMonths(sanPham.getThoiHanBaoHanh());
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof ChiTietHoaDon)) return false;
+        ChiTietHoaDon that = (ChiTietHoaDon) o;
+        String maHDA = hoaDon == null ? null : hoaDon.getMaHoaDon();
+        String maHDB = that.hoaDon == null ? null : that.hoaDon.getMaHoaDon();
+        String maSPA = sanPham == null ? null : sanPham.getMaSanPham();
+        String maSPB = that.sanPham == null ? null : that.sanPham.getMaSanPham();
+        return laQuaTang == that.laQuaTang
+                && java.util.Objects.equals(maHDA, maHDB)
+                && java.util.Objects.equals(maSPA, maSPB);
+    }
+
+    @Override
+    public int hashCode() {
+        String maHD = hoaDon == null ? null : hoaDon.getMaHoaDon();
+        String maSP = sanPham == null ? null : sanPham.getMaSanPham();
+        return java.util.Objects.hash(maHD, maSP, laQuaTang);
     }
 
     @Override
@@ -181,7 +206,7 @@ public class ChiTietHoaDon {
         if (sanPham == null) {
             return "";
         }
-        String tienTo = laQuaTang ? "[Quà tặng KM] " : "";
+        String tienTo = laQuaTang ? "[Quà tặng khuyến mãi] " : "";
         return tienTo + sanPham.getMaSanPham() + " · " + sanPham.getTenSanPham() + " × " + soLuong;
     }
 }

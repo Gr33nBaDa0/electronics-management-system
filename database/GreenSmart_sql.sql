@@ -52,20 +52,28 @@ VALUES
 CREATE TABLE TaiKhoan (
     TenDangNhap VARCHAR(5) NOT NULL PRIMARY KEY,
     Quyen VARCHAR(10) NOT NULL,
-    MatKhau NVARCHAR(128) NOT NULL,
+    MatKhauSalt BINARY(16) NOT NULL,
+    MatKhauHash BINARY(32) NOT NULL,
     MaNhanVien VARCHAR(5) NOT NULL UNIQUE,
     LanDauDangNhap BIT NOT NULL DEFAULT 0,
     CONSTRAINT FK_TaiKhoan_NhanVien FOREIGN KEY(MaNhanVien) REFERENCES NhanVien(MaNhanVien)
 );
 
-INSERT INTO TaiKhoan (
-    TenDangNhap, Quyen, MatKhau, MaNhanVien, LanDauDangNhap
-)
-VALUES
-('QL001', 'ADMIN', N'Green@123', 'QL001', 0),
-('NV001', 'BAN_HANG', N'Green@123', 'NV001', 0),
-('NV002', 'BAN_HANG', N'Green@123', 'NV002', 0),
-('NV003', 'BAN_HANG', N'Green@123', 'NV003', 1);
+-- Tài khoản mẫu dùng chung mật khẩu demo, mỗi tài khoản có salt riêng.
+DECLARE @TaiKhoanMau TABLE (
+    TenDangNhap VARCHAR(5), Quyen VARCHAR(10), MaNhanVien VARCHAR(5), LanDauDangNhap BIT,
+    Salt BINARY(16) NOT NULL DEFAULT CRYPT_GEN_RANDOM(16)
+);
+INSERT INTO @TaiKhoanMau(TenDangNhap, Quyen, MaNhanVien, LanDauDangNhap) VALUES
+('QL001', 'ADMIN', 'QL001', 0),
+('NV001', 'BAN_HANG', 'NV001', 0),
+('NV002', 'BAN_HANG', 'NV002', 0),
+('NV003', 'BAN_HANG', 'NV003', 1);
+
+INSERT INTO TaiKhoan(TenDangNhap, Quyen, MaNhanVien, LanDauDangNhap, MatKhauSalt, MatKhauHash)
+SELECT TenDangNhap, Quyen, MaNhanVien, LanDauDangNhap, Salt,
+       HASHBYTES('SHA2_256', Salt + CONVERT(VARBINARY(256), CONVERT(NVARCHAR(128), N'Green@123')))
+FROM @TaiKhoanMau;
 
 -- 3. CaLamViec
 CREATE TABLE CaLamViec (
@@ -106,8 +114,8 @@ INSERT INTO PhanCongCa (
     MaPhanCong, MaNhanVien, Ngay, GhiChu, MaCa, TienQuyDauCa, TienMatThucDem, TrangThai, GioMoCa, GioDongCa, MaQuay, MenhGiaDauCa, MenhGiaCuoiCa
 )
 VALUES
-('PC202610180001', 'NV001', '2026-10-18', N'Ca minh họa đã đối soát', 'CA01', 20000000, 168387800.00, N'Đã đóng', '2026-10-18T07:55:00', '2026-10-18T12:05:00', 'QUAY_01', '500000:30;200000:20;100000:10', '500000:330;200000:16;100000:1;50000:1;20000:1;10000:1;5000:1;2000:1;500:1;200:1;100:1'),
-('PC202610190001', 'NV001', '2026-10-19', N'Ca minh họa có hoàn tiền', 'CA01', 20000000, 5159900, N'Đã đóng', '2026-10-19T07:55:00', '2026-10-19T12:05:00', 'QUAY_01', '500000:30;200000:20;100000:10', '500000:10;100000:1;50000:1;5000:1;2000:2;500:1;200:2'),
+('PC202610180001', 'NV001', '2026-10-18', N'Ca minh họa đã đối soát', 'CA01', 20000000, 168388000.00, N'Đã đóng', '2026-10-18T07:55:00', '2026-10-18T12:05:00', 'QUAY_01', '500000:30;200000:20;100000:10', '500000:330;200000:16;100000:1;50000:1;20000:1;10000:1;5000:1;2000:1;1000:1'),
+('PC202610190001', 'NV001', '2026-10-19', N'Ca minh họa có hoàn tiền', 'CA01', 20000000, 5160000, N'Đã đóng', '2026-10-19T07:55:00', '2026-10-19T12:05:00', 'QUAY_01', '500000:30;200000:20;100000:10', '500000:10;100000:1;50000:1;5000:1;2000:2;1000:1'),
 ('PC202610190002', 'NV002', '2026-10-19', N'Ca minh họa chênh 10.000: tiền lẻ chưa bàn giao', 'CA01', 1000000, 2308000.00, N'Đã đóng', '2026-10-19T07:58:00', '2026-10-19T12:05:00', 'QUAY_02', '200000:3;100000:4', '500000:4;200000:1;100000:1;5000:1;2000:1;1000:1'),
 ('PC202610200001', 'NV001', '2026-10-20', N'Ca demo tháng 10 đã đóng đối soát', 'CA02', 20000000, 20000000, N'Đã đóng', '2026-10-20T12:10:00', '2026-10-20T17:05:00', 'QUAY_01', '500000:30;200000:20;100000:10', '500000:30;200000:20;100000:10'),
 ('PC202610200002', 'NV002', '2026-10-20', N'Đăng nhập NV002 để thử mở ca', 'CA02', 0, NULL, N'Chưa mở', NULL, NULL, 'QUAY_02', NULL, NULL),
@@ -137,58 +145,73 @@ WHERE NOT EXISTS (
     WHERE MaNhanVien = 'NV001' AND Ngay = CAST(SYSDATETIME() AS DATE) AND MaCa = 'CA01'
 );
 
+-- Phân công hôm nay cho NV002 (QUAY_02, giữ két) đủ 3 ca CA01–CA03 để demo mở ca trong giờ hành chính (08:00–21:30); giữ NV003 không có ca hôm nay để demo chặn đăng nhập
 INSERT INTO PhanCongCa (
     MaPhanCong, MaNhanVien, Ngay, GhiChu, MaCa, TienQuyDauCa, TienMatThucDem, TrangThai, GioMoCa, GioDongCa, MaQuay, MenhGiaDauCa, MenhGiaCuoiCa
 )
 SELECT
-    'PC' + CONVERT(VARCHAR(8), SYSDATETIME(), 112) + '0002',
-    'NV002',
+    'PC' + CONVERT(VARCHAR(8), SYSDATETIME(), 112) + lich.HauTo,
+    lich.MaNV,
     CAST(SYSDATETIME() AS DATE),
-    N'Ca hôm nay chờ mở tại quầy 2',
-    'CA01',
+    lich.GhiChu,
+    lich.MaCa,
     0,
     NULL,
     N'Chưa mở',
     NULL,
     NULL,
-    'QUAY_02',
+    lich.MaQuay,
     NULL,
     NULL
+FROM (VALUES
+    ('NV002', 'CA01', 'QUAY_02', '0002', N'Ca hôm nay chờ mở tại quầy 2 (Ca sáng)'),
+    ('NV002', 'CA02', 'QUAY_02', '0005', N'Ca hôm nay chờ mở tại quầy 2 (Ca chiều)'),
+    ('NV002', 'CA03', 'QUAY_02', '0006', N'Ca hôm nay chờ mở tại quầy 2 (Ca tối)')
+) AS lich(MaNV, MaCa, MaQuay, HauTo, GhiChu)
 WHERE NOT EXISTS (
-    SELECT 1 FROM PhanCongCa
-    WHERE MaNhanVien = 'NV002' AND Ngay = CAST(SYSDATETIME() AS DATE) AND MaCa = 'CA01'
+    SELECT 1 FROM PhanCongCa p
+    WHERE p.MaNhanVien = lich.MaNV
+      AND p.Ngay = CAST(SYSDATETIME() AS DATE)
+      AND p.MaCa = lich.MaCa
 );
 
--- Phân công sẵn 14 ngày tiếp theo cho NV001 (QUAY_01) và NV002 (QUAY_02) để qua ngày mới vẫn có ca trực sẵn
+-- Phân công sẵn 14 ngày tiếp theo cho NV001 (QUAY_01) và NV002 (QUAY_02) đủ 3 ca CA01–CA03
 INSERT INTO PhanCongCa (
     MaPhanCong, MaNhanVien, Ngay, GhiChu, MaCa, TienQuyDauCa, TienMatThucDem, TrangThai, GioMoCa, GioDongCa, MaQuay, MenhGiaDauCa, MenhGiaCuoiCa
 )
 SELECT
-    'PC' + CONVERT(VARCHAR(8), DATEADD(DAY, d.SoNgay, CAST(SYSDATETIME() AS DATE)), 112) + nv.HauTo,
-    nv.MaNV,
+    'PC' + CONVERT(VARCHAR(8), DATEADD(DAY, d.SoNgay, CAST(SYSDATETIME() AS DATE)), 112) + lich.HauTo,
+    lich.MaNV,
     DATEADD(DAY, d.SoNgay, CAST(SYSDATETIME() AS DATE)),
     N'Lịch trực định kỳ tuần tới',
-    'CA01',
+    lich.MaCa,
     0,
     NULL,
     N'Chưa mở',
     NULL,
     NULL,
-    nv.MaQuay,
+    lich.MaQuay,
     NULL,
     NULL
 FROM (VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12),(13),(14)) AS d(SoNgay)
-CROSS JOIN (VALUES ('NV001', 'QUAY_01', '0001'), ('NV002', 'QUAY_02', '0002')) AS nv(MaNV, MaQuay, HauTo)
+CROSS JOIN (VALUES
+    ('NV001', 'CA01', 'QUAY_01', '0001'),
+    ('NV002', 'CA01', 'QUAY_02', '0002'),
+    ('NV001', 'CA02', 'QUAY_01', '0003'),
+    ('NV001', 'CA03', 'QUAY_01', '0004'),
+    ('NV002', 'CA02', 'QUAY_02', '0005'),
+    ('NV002', 'CA03', 'QUAY_02', '0006')
+) AS lich(MaNV, MaCa, MaQuay, HauTo)
 WHERE NOT EXISTS (
     SELECT 1 FROM PhanCongCa p
-    WHERE p.MaNhanVien = nv.MaNV
+    WHERE p.MaNhanVien = lich.MaNV
       AND p.Ngay = DATEADD(DAY, d.SoNgay, CAST(SYSDATETIME() AS DATE))
-      AND p.MaCa = 'CA01'
+      AND p.MaCa = lich.MaCa
 );
 
 -- 5. KhachHang
 CREATE TABLE KhachHang (
-    MaKhachHang VARCHAR(5) NOT NULL PRIMARY KEY,
+    MaKhachHang VARCHAR(10) NOT NULL PRIMARY KEY,
     HoTen NVARCHAR(100) NOT NULL,
     SoDienThoai VARCHAR(10) NOT NULL UNIQUE,
     DiaChi NVARCHAR(255) NULL,
@@ -200,16 +223,16 @@ INSERT INTO KhachHang (
     MaKhachHang, HoTen, SoDienThoai, DiaChi, DiemTichLuy, Email
 )
 VALUES
-('KH001', N'Nguyễn Thanh Hà', '0900000101', N'Quận 1, TP. Hồ Chí Minh', 1450, 'ha@example.com'),
-('KH002', N'Trần Quốc Huy', '0900000102', N'Gò Vấp, TP. Hồ Chí Minh', 12, 'huy@example.com'),
-('KH003', N'Lê Ngọc Mai', '0900000103', N'Bình Thạnh, TP. Hồ Chí Minh', 0, 'mai@example.com'),
-('KH004', N'Phạm Hoàng Nam', '0900000104', N'Thủ Đức, TP. Hồ Chí Minh', 0, NULL),
-('KH005', N'Võ Thị Lan', '0900000105', N'Tân Bình, TP. Hồ Chí Minh', 0, NULL),
-('KH006', N'Đặng Minh Khang', '0900000106', N'Bình Tân, TP. Hồ Chí Minh', 0, NULL),
-('KH007', N'Bùi Thu Trang', '0900000107', N'Quận 7, TP. Hồ Chí Minh', 0, NULL),
-('KH008', N'Hồ Gia Bảo', '0900000108', N'Quận 3, TP. Hồ Chí Minh', 0, NULL),
-('KH009', N'Đỗ Phương Anh', '0900000109', N'Nhà Bè, TP. Hồ Chí Minh', 0, NULL),
-('KH010', N'Dương Tuấn Kiệt', '0900000110', N'Quận 8, TP. Hồ Chí Minh', 0, NULL);
+('KH20260001', N'Nguyễn Thanh Hà', '0900000101', N'Quận 1, TP. Hồ Chí Minh', 1450, 'ha@example.com'),
+('KH20260002', N'Trần Quốc Huy', '0900000102', N'Gò Vấp, TP. Hồ Chí Minh', 12, 'huy@example.com'),
+('KH20260003', N'Lê Ngọc Mai', '0900000103', N'Bình Thạnh, TP. Hồ Chí Minh', 0, 'mai@example.com'),
+('KH20260004', N'Phạm Hoàng Nam', '0900000104', N'Thủ Đức, TP. Hồ Chí Minh', 0, NULL),
+('KH20260005', N'Võ Thị Lan', '0900000105', N'Tân Bình, TP. Hồ Chí Minh', 0, NULL),
+('KH20260006', N'Đặng Minh Khang', '0900000106', N'Bình Tân, TP. Hồ Chí Minh', 0, NULL),
+('KH20260007', N'Bùi Thu Trang', '0900000107', N'Quận 7, TP. Hồ Chí Minh', 0, NULL),
+('KH20260008', N'Hồ Gia Bảo', '0900000108', N'Quận 3, TP. Hồ Chí Minh', 0, NULL),
+('KH20260009', N'Đỗ Phương Anh', '0900000109', N'Nhà Bè, TP. Hồ Chí Minh', 0, NULL),
+('KH20260010', N'Dương Tuấn Kiệt', '0900000110', N'Quận 8, TP. Hồ Chí Minh', 0, NULL);
 
 -- 6. SanPham
 CREATE TABLE SanPham (
@@ -299,7 +322,11 @@ VALUES
 ('SP0063', N'Tai nghe Bluetooth Apple AirPods 4 chống ồn chủ động', N'Âm thanh', N'Apple', 4790000, 3890000, N'Chip Apple H2; Chống ồn chủ động ANC; Âm thanh không gian; Hộp sạc USB-C', N'Việt Nam', N'Đang bán', 12, 12, N'resource/hinhanh/SP0063.png', '8938505970063', 1, '2026-11-12'),
 ('SP0064', N'Chuột không dây Silent Logitech M331', N'Phụ kiện số', N'Logitech', 390000, 260000, N'Click giảm ồn 90%; Độ phân giải 1000 DPI; Đầu thu USB Unifying; Pin dùng 18 tháng', N'Trung Quốc', N'Đang bán', 12, 35, N'resource/hinhanh/SP0064.png', '8938505970064', 0, '2026-11-12'),
 ('SP0065', N'Pin sạc dự phòng Anker PowerCore 10000mAh 22.5W A1257', N'Phụ kiện số', N'Anker', 650000, 450000, N'10.000 mAh; Sạc nhanh PowerIQ 22.5W & PD 20W; Màn hình LED phần trăm pin', N'Trung Quốc', N'Đang bán', 18, 30, N'resource/hinhanh/SP0065.png', '8938505970065', 0, '2026-11-12'),
-('SP0066', N'Camera IP WiFi trong nhà xoay 360 độ Imou Ranger 2 2MP', N'Phụ kiện số', N'Imou', 550000, 380000, N'Full HD 1080P; Xoay ngang 355 độ; Phát hiện con người AI; Đàm thoại 2 chiều', N'Trung Quốc', N'Đang bán', 24, 28, N'resource/hinhanh/SP0066.png', '8938505970066', 0, '2026-11-12');
+('SP0066', N'Camera IP WiFi trong nhà xoay 360 độ Imou Ranger 2 2MP', N'Phụ kiện số', N'Imou', 550000, 380000, N'Full HD 1080P; Xoay ngang 355 độ; Phát hiện con người AI; Đàm thoại 2 chiều', N'Trung Quốc', N'Đang bán', 24, 28, N'resource/hinhanh/SP0066.png', '8938505970066', 0, '2026-11-12'),
+('SP0067', N'Điện thoại Samsung Galaxy S24+ 5G 12GB/256GB', N'Điện thoại', N'Samsung', 21990000, 18500000, N'6.7 inch Dynamic AMOLED 2X 120Hz; Exynos 2400; Galaxy AI; Pin 4900mAh sạc 45W', N'Việt Nam', N'Đang bán', 12, 10, N'resource/hinhanh/SP0067.png', '8938505970067', 1, '2026-11-12'),
+('SP0068', N'Điện thoại Xiaomi 14 5G 12GB/256GB Leica', N'Điện thoại', N'Xiaomi', 20990000, 17600000, N'6.36 inch AMOLED 120Hz; Snapdragon 8 Gen 3; Camera Leica 50MP; Sạc nhanh 90W', N'Trung Quốc', N'Đang bán', 24, 9, N'resource/hinhanh/SP0068.png', '8938505970068', 1, '2026-11-12'),
+('SP0069', N'Điện thoại iPhone 16 128GB VN/A', N'Điện thoại', N'Apple', 22990000, 19800000, N'6.1 inch Super Retina XDR; Chip Apple A18; Camera Fusion 48MP; Nút Camera Control', N'Trung Quốc', N'Đang bán', 12, 11, N'resource/hinhanh/SP0069.png', '8938505970069', 1, '2026-11-12'),
+('SP0070', N'Điện thoại OPPO Find X8 5G 16GB/512GB', N'Điện thoại', N'OPPO', 22490000, 18900000, N'6.59 inch AMOLED 120Hz; Dimensity 9400; Camera Hasselblad 50MP; Pin 5630mAh sạc 80W', N'Trung Quốc', N'Đang bán', 18, 8, N'resource/hinhanh/SP0070.png', '8938505970070', 1, '2026-11-12');
 
 -- 7. ChuongTrinhKhuyenMai
 CREATE TABLE ChuongTrinhKhuyenMai (
@@ -332,8 +359,11 @@ VALUES
 
 -- 8. HoaDon
 CREATE TABLE HoaDon (
+    NgayThanhToan datetime2(0) NULL,
+    SoTienDaThu DECIMAL(19,2) NULL CONSTRAINT CK_HoaDon_SoTienDaThu
+        CHECK (SoTienDaThu >= 0 AND SoTienDaThu % 1000 = 0),
     MaHoaDon VARCHAR(17) NOT NULL PRIMARY KEY,
-    MaKhachHang VARCHAR(5) NULL FOREIGN KEY REFERENCES KhachHang(MaKhachHang),
+    MaKhachHang VARCHAR(10) NULL FOREIGN KEY REFERENCES KhachHang(MaKhachHang),
     MaNhanVien VARCHAR(5) NOT NULL FOREIGN KEY REFERENCES NhanVien(MaNhanVien),
     NgayLap DATETIME2(0) NOT NULL DEFAULT SYSDATETIME(),
     HinhThucThanhToan NVARCHAR(30) NULL,
@@ -350,20 +380,24 @@ INSERT INTO HoaDon (
     MaHoaDon, MaKhachHang, MaNhanVien, NgayLap, HinhThucThanhToan, TrangThaiThanhToan, ThueSuatVAT, MaPhanCong, DiemSuDung, MaKhuyenMai, SoTienGiamKM
 )
 VALUES
-('HD20261018CA01001', 'KH001', 'NV001', '2026-10-18T10:00:00', N'Tiền mặt', N'Đã thanh toán', 0.10, 'PC202610180001', 0, 'KM2026001', 11992000),
-('HD20261019CA01001', 'KH001', 'NV001', '2026-10-19T10:00:00', N'Chuyển khoản QR', N'Đã thanh toán', 0.10, 'PC202610190001', 10, 'KM2026002', 599500),
-('HD20261019CA01002', 'KH002', 'NV002', '2026-10-19T10:00:00', N'Tiền mặt', N'Đã thanh toán', 0.10, 'PC202610190002', 0, NULL, 0),
-('HD20261020CA02001', 'KH003', 'NV001', '2026-10-20T12:10:00', NULL, N'Chưa thanh toán', 0.10, 'PC202610200001', 0, NULL, 0),
+('HD20261018CA01001', 'KH20260001', 'NV001', '2026-10-18T10:00:00', N'Tiền mặt', N'Đã thanh toán', 0.10, 'PC202610180001', 0, 'KM2026001', 11992000),
+('HD20261019CA01001', 'KH20260001', 'NV001', '2026-10-19T10:00:00', N'Chuyển khoản QR', N'Đã thanh toán', 0.10, 'PC202610190001', 10, 'KM2026002', 599500),
+('HD20261019CA01002', 'KH20260002', 'NV002', '2026-10-19T10:00:00', N'Tiền mặt', N'Đã thanh toán', 0.10, 'PC202610190002', 0, NULL, 0),
+('HD20261020CA02001', 'KH20260003', 'NV001', '2026-10-20T12:10:00', NULL, N'Đã hủy', 0.10, 'PC202610200001', 0, NULL, 0),
 ('HD20261019CA01003', NULL, 'NV001', '2026-10-19T11:00:00', NULL, N'Đã hủy', 0.10, 'PC202610190001', 0, NULL, 0),
-('HD20261118CA01001', 'KH004', 'NV001', '2026-11-18T10:15:00', N'Chuyển khoản QR', N'Đã thanh toán', 0.10, 'PC202611180001', 0, 'KM2026005', 500000),
-('HD20261125CA02001', 'KH005', 'NV002', '2026-11-25T15:20:00', N'Chuyển khoản QR', N'Đã thanh toán', 0.10, 'PC202611250001', 0, 'KM2026007', 3000000);
+('HD20261118CA01001', 'KH20260004', 'NV001', '2026-11-18T10:15:00', N'Chuyển khoản QR', N'Đã thanh toán', 0.10, 'PC202611180001', 0, 'KM2026005', 500000),
+('HD20261125CA02001', 'KH20260005', 'NV002', '2026-11-25T15:20:00', N'Chuyển khoản QR', N'Đã thanh toán', 0.10, 'PC202611250001', 0, 'KM2026007', 3000000);
 
 -- 9. ChiTietHoaDon
+UPDATE h SET NgayThanhToan=CASE WHEN CAST(h.NgayLap AS date)=ca.Ngay THEN h.NgayLap ELSE CAST(ca.Ngay AS datetime2) END
+FROM dbo.HoaDon h JOIN dbo.PhanCongCa ca ON ca.MaPhanCong=h.MaPhanCong WHERE h.TrangThaiThanhToan=N'Đã thanh toán';
+
 CREATE TABLE ChiTietHoaDon (
     MaHoaDon VARCHAR(17) NOT NULL FOREIGN KEY REFERENCES HoaDon(MaHoaDon),
     MaSanPham VARCHAR(6) NOT NULL FOREIGN KEY REFERENCES SanPham(MaSanPham),
     SoLuong INT NOT NULL,
     DonGia FLOAT(53) NOT NULL,
+    GiaVonLucBan DECIMAL(19,2) NULL,
     LaQuaTang BIT NOT NULL DEFAULT 0,
     DanhSachSerial NVARCHAR(MAX) NULL,
     PRIMARY KEY (MaHoaDon, MaSanPham, LaQuaTang)
@@ -390,6 +424,16 @@ VALUES
 ('HD20261125CA02001', 'SP0064', 5, 390000, 0, NULL),
 ('HD20261118CA01001', 'SP0065', 4, 650000, 0, NULL);
 
+-- Lưu số thu đã làm tròn cho các hóa đơn thanh toán trong bộ dữ liệu demo.
+UPDATE h SET SoTienDaThu = ROUND((d.TienHang - h.SoTienGiamKM - h.DiemSuDung * 1000.0)
+                                * (1 + h.ThueSuatVAT), -3)
+FROM dbo.HoaDon h
+CROSS APPLY (
+    SELECT SUM(SoLuong * DonGia) AS TienHang
+    FROM dbo.ChiTietHoaDon WHERE MaHoaDon = h.MaHoaDon AND LaQuaTang=0
+) d
+WHERE h.TrangThaiThanhToan=N'Đã thanh toán';
+
 -- 10. PhieuNhapHang
 CREATE TABLE PhieuNhapHang (
     MaPhieuNhap VARCHAR(20) NOT NULL PRIMARY KEY,
@@ -408,11 +452,11 @@ INSERT INTO PhieuNhapHang (
     MaPhieuNhap, NgayLap, SoChungTu, NhaCungCap, NguoiGiao, MaNhanVienLap, MaQuanLyDuyet, TrangThai, NgayDuyet, LyDoTuChoi
 )
 VALUES
-('PN001', '2026-10-17T09:00:00', 'CT-001', N'Nhà phân phối Minh Phát', N'Nguyễn Tài', 'NV002', 'QL001', N'Đã nhập', '2026-10-17T10:00:00', NULL),
-('PN002', '2026-10-20T12:10:00', 'CT-002', N'Nhà phân phối An Khang', N'Trần Long', 'NV001', NULL, N'Chờ duyệt', NULL, NULL),
-('PN003', '2026-10-19T09:00:00', 'CT-003', N'Nhà phân phối Minh Phát', N'Nguyễn Tài', 'NV002', 'QL001', N'Từ chối', '2026-10-19T10:00:00', N'Số lượng chứng từ không khớp hàng giao'),
-('PN004', '2026-09-12T08:30:00', 'CT-004', N'Tổng kho Điện máy Hoàng Gia', N'Lê Quốc Bảo', 'NV001', 'QL001', N'Đã nhập', '2026-09-12T09:30:00', NULL),
-('PN005', '2026-11-12T08:30:00', 'CT-005', N'Công ty Phân phối Công nghệ Số Việt', N'Trần Minh Khoa', 'NV002', 'QL001', N'Đã nhập', '2026-11-12T09:30:00', NULL);
+('PN202600001', '2026-10-17T09:00:00', 'CT-001', N'Nhà phân phối Minh Phát', N'Nguyễn Tài', 'NV002', 'QL001', N'Đã nhập', '2026-10-17T10:00:00', NULL),
+('PN202600002', '2026-10-20T12:10:00', 'CT-002', N'Nhà phân phối An Khang', N'Trần Long', 'NV001', NULL, N'Chờ duyệt', NULL, NULL),
+('PN202600003', '2026-10-19T09:00:00', 'CT-003', N'Nhà phân phối Minh Phát', N'Nguyễn Tài', 'NV002', 'QL001', N'Từ chối', '2026-10-19T10:00:00', N'Số lượng chứng từ không khớp hàng giao'),
+('PN202600004', '2026-09-12T08:30:00', 'CT-004', N'Tổng kho Điện máy Hoàng Gia', N'Lê Quốc Bảo', 'NV001', 'QL001', N'Đã nhập', '2026-09-12T09:30:00', NULL),
+('PN202600005', '2026-11-12T08:30:00', 'CT-005', N'Công ty Phân phối Công nghệ Số Việt', N'Trần Minh Khoa', 'NV002', 'QL001', N'Đã nhập', '2026-11-12T09:30:00', NULL);
 
 -- 11. ChiTietPhieuNhapHang
 CREATE TABLE ChiTietPhieuNhapHang (
@@ -429,78 +473,83 @@ INSERT INTO ChiTietPhieuNhapHang (
     MaPhieuNhap, MaSanPham, SoLuong, DonGiaNhap, DanhSachSerialTam
 )
 VALUES
-('PN001', 'SP0001', 30, 12500000, NULL),
-('PN001', 'SP0002', 30, 7200000, NULL),
-('PN001', 'SP0003', 30, 9500000, NULL),
-('PN001', 'SP0004', 30, 8000000, NULL),
-('PN001', 'SP0005', 30, 850000, NULL),
-('PN001', 'SP0006', 30, 1800000, NULL),
-('PN001', 'SP0007', 30, 1700000, NULL),
-('PN001', 'SP0008', 30, 400000, NULL),
-('PN001', 'SP0009', 30, 2200000, NULL),
-('PN001', 'SP0010', 30, 1250000, NULL),
-('PN001', 'SP0011', 30, 6700000, NULL),
-('PN001', 'SP0012', 30, 5400000, NULL),
-('PN001', 'SP0013', 30, 7100000, NULL),
-('PN001', 'SP0014', 3, 250000, NULL),
-('PN001', 'SP0015', 3, 320000, NULL),
-('PN001', 'SP0016', 30, 700000, NULL),
-('PN002', 'SP0001', 2, 12500000, 'SN-SP0001-0031;SN-SP0001-0032'),
-('PN002', 'SP0014', 5, 250000, NULL),
-('PN003', 'SP0002', 2, 7200000, 'SN-SP0002-0031;SN-SP0002-0032'),
-('PN004', 'SP0017', 13, 15600000, NULL),
-('PN004', 'SP0018', 8, 23200000, NULL),
-('PN005', 'SP0019', 15, 8400000, NULL),
-('PN004', 'SP0020', 14, 4300000, NULL),
-('PN004', 'SP0021', 9, 13400000, NULL),
-('PN005', 'SP0022', 11, 9300000, NULL),
-('PN005', 'SP0023', 16, 3950000, NULL),
-('PN004', 'SP0024', 8, 6350000, NULL),
-('PN004', 'SP0025', 10, 11800000, NULL),
-('PN005', 'SP0026', 15, 3700000, NULL),
-('PN004', 'SP0027', 7, 12100000, NULL),
-('PN005', 'SP0028', 12, 5950000, NULL),
-('PN005', 'SP0029', 12, 11400000, NULL),
-('PN005', 'SP0030', 18, 4950000, NULL),
-('PN004', 'SP0031', 8, 12600000, NULL),
-('PN004', 'SP0032', 10, 6100000, NULL),
-('PN005', 'SP0033', 14, 29800000, NULL),
-('PN005', 'SP0034', 15, 16800000, NULL),
-('PN005', 'SP0035', 11, 23800000, NULL),
-('PN005', 'SP0036', 16, 7750000, NULL),
-('PN005', 'SP0037', 18, 5450000, NULL),
-('PN004', 'SP0038', 12, 9650000, NULL),
-('PN005', 'SP0039', 9, 23900000, NULL),
-('PN005', 'SP0040', 11, 12400000, NULL),
-('PN005', 'SP0041', 10, 12900000, NULL),
-('PN004', 'SP0042', 9, 14100000, NULL),
-('PN004', 'SP0043', 7, 19200000, NULL),
-('PN005', 'SP0044', 10, 7950000, NULL),
-('PN005', 'SP0045', 12, 4350000, NULL),
-('PN004', 'SP0046', 9, 6850000, NULL),
-('PN005', 'SP0047', 12, 4500000, NULL),
-('PN004', 'SP0048', 10, 5750000, NULL),
-('PN005', 'SP0049', 11, 2550000, NULL),
-('PN004', 'SP0050', 9, 2050000, NULL),
-('PN005', 'SP0051', 25, 2450000, NULL),
-('PN005', 'SP0052', 25, 1180000, NULL),
-('PN004', 'SP0053', 18, 1350000, NULL),
-('PN005', 'SP0054', 20, 1150000, NULL),
-('PN004', 'SP0055', 16, 1580000, NULL),
-('PN004', 'SP0056', 15, 1100000, NULL),
-('PN005', 'SP0057', 24, 620000, NULL),
-('PN004', 'SP0058', 6, 11100000, NULL),
-('PN005', 'SP0059', 9, 9100000, NULL),
-('PN005', 'SP0060', 10, 2750000, NULL),
-('PN004', 'SP0061', 8, 4450000, NULL),
-('PN005', 'SP0062', 15, 3050000, NULL),
-('PN005', 'SP0063', 14, 3890000, NULL),
-('PN005', 'SP0064', 40, 260000, NULL),
-('PN005', 'SP0065', 34, 450000, NULL),
-('PN005', 'SP0066', 28, 380000, NULL);
+('PN202600001', 'SP0001', 30, 12500000, NULL),
+('PN202600001', 'SP0002', 30, 7200000, NULL),
+('PN202600001', 'SP0003', 30, 9500000, NULL),
+('PN202600001', 'SP0004', 30, 8000000, NULL),
+('PN202600001', 'SP0005', 30, 850000, NULL),
+('PN202600001', 'SP0006', 30, 1800000, NULL),
+('PN202600001', 'SP0007', 30, 1700000, NULL),
+('PN202600001', 'SP0008', 30, 400000, NULL),
+('PN202600001', 'SP0009', 30, 2200000, NULL),
+('PN202600001', 'SP0010', 30, 1250000, NULL),
+('PN202600001', 'SP0011', 30, 6700000, NULL),
+('PN202600001', 'SP0012', 30, 5400000, NULL),
+('PN202600001', 'SP0013', 30, 7100000, NULL),
+('PN202600001', 'SP0014', 3, 250000, NULL),
+('PN202600001', 'SP0015', 3, 320000, NULL),
+('PN202600001', 'SP0016', 30, 700000, NULL),
+('PN202600002', 'SP0001', 2, 12500000, 'SN-SP0001-0031;SN-SP0001-0032'),
+('PN202600002', 'SP0014', 5, 250000, NULL),
+('PN202600003', 'SP0002', 2, 7200000, 'SN-SP0002-0031;SN-SP0002-0032'),
+('PN202600004', 'SP0017', 13, 15600000, NULL),
+('PN202600004', 'SP0018', 8, 23200000, NULL),
+('PN202600005', 'SP0019', 15, 8400000, NULL),
+('PN202600004', 'SP0020', 14, 4300000, NULL),
+('PN202600004', 'SP0021', 9, 13400000, NULL),
+('PN202600005', 'SP0022', 11, 9300000, NULL),
+('PN202600005', 'SP0023', 16, 3950000, NULL),
+('PN202600004', 'SP0024', 8, 6350000, NULL),
+('PN202600004', 'SP0025', 10, 11800000, NULL),
+('PN202600005', 'SP0026', 15, 3700000, NULL),
+('PN202600004', 'SP0027', 7, 12100000, NULL),
+('PN202600005', 'SP0028', 12, 5950000, NULL),
+('PN202600005', 'SP0029', 12, 11400000, NULL),
+('PN202600005', 'SP0030', 18, 4950000, NULL),
+('PN202600004', 'SP0031', 8, 12600000, NULL),
+('PN202600004', 'SP0032', 10, 6100000, NULL),
+('PN202600005', 'SP0033', 14, 29800000, NULL),
+('PN202600005', 'SP0034', 15, 16800000, NULL),
+('PN202600005', 'SP0035', 11, 23800000, NULL),
+('PN202600005', 'SP0036', 16, 7750000, NULL),
+('PN202600005', 'SP0037', 18, 5450000, NULL),
+('PN202600004', 'SP0038', 12, 9650000, NULL),
+('PN202600005', 'SP0039', 9, 23900000, NULL),
+('PN202600005', 'SP0040', 11, 12400000, NULL),
+('PN202600005', 'SP0041', 10, 12900000, NULL),
+('PN202600004', 'SP0042', 9, 14100000, NULL),
+('PN202600004', 'SP0043', 7, 19200000, NULL),
+('PN202600005', 'SP0044', 10, 7950000, NULL),
+('PN202600005', 'SP0045', 12, 4350000, NULL),
+('PN202600004', 'SP0046', 9, 6850000, NULL),
+('PN202600005', 'SP0047', 12, 4500000, NULL),
+('PN202600004', 'SP0048', 10, 5750000, NULL),
+('PN202600005', 'SP0049', 11, 2550000, NULL),
+('PN202600004', 'SP0050', 9, 2050000, NULL),
+('PN202600005', 'SP0051', 25, 2450000, NULL),
+('PN202600005', 'SP0052', 25, 1180000, NULL),
+('PN202600004', 'SP0053', 18, 1350000, NULL),
+('PN202600005', 'SP0054', 20, 1150000, NULL),
+('PN202600004', 'SP0055', 16, 1580000, NULL),
+('PN202600004', 'SP0056', 15, 1100000, NULL),
+('PN202600005', 'SP0057', 24, 620000, NULL),
+('PN202600004', 'SP0058', 6, 11100000, NULL),
+('PN202600005', 'SP0059', 9, 9100000, NULL),
+('PN202600005', 'SP0060', 10, 2750000, NULL),
+('PN202600004', 'SP0061', 8, 4450000, NULL),
+('PN202600005', 'SP0062', 15, 3050000, NULL),
+('PN202600005', 'SP0063', 14, 3890000, NULL),
+('PN202600005', 'SP0064', 40, 260000, NULL),
+('PN202600005', 'SP0065', 34, 450000, NULL),
+('PN202600005', 'SP0066', 28, 380000, NULL),
+('PN202600005', 'SP0067', 10, 18500000, NULL),
+('PN202600005', 'SP0068', 9, 17600000, NULL),
+('PN202600005', 'SP0069', 11, 19800000, NULL),
+('PN202600005', 'SP0070', 8, 18900000, NULL);
 
 -- 12. PhieuDoiTra
 CREATE TABLE PhieuDoiTra (
+    ChoDoiSoatChi bit NOT NULL DEFAULT 0,
     MaPhieuDoiTra VARCHAR(20) NOT NULL PRIMARY KEY,
     MaHoaDonGoc VARCHAR(17) NOT NULL FOREIGN KEY REFERENCES HoaDon(MaHoaDon),
     MaNhanVienLap VARCHAR(5) NOT NULL FOREIGN KEY REFERENCES NhanVien(MaNhanVien),
@@ -518,10 +567,10 @@ INSERT INTO PhieuDoiTra (
     MaPhieuDoiTra, MaHoaDonGoc, MaNhanVienLap, MaQuanLyDuyet, MaPhanCongHoanTien, NgayLap, LyDo, TrangThai, NgayDuyet, LyDoTuChoi
 )
 VALUES
-('DT001', 'HD20261018CA01001', 'NV001', 'QL001', 'PC202610190001', '2026-10-19T08:00:00', N'Khách trả một sản phẩm', N'Hoàn tất', '2026-10-19T09:00:00', NULL),
-('DT002', 'HD20261018CA01001', 'NV001', NULL, NULL, '2026-10-20T12:10:00', N'Khách yêu cầu trả hàng', N'Chờ duyệt', NULL, NULL),
-('DT003', 'HD20261018CA01001', 'NV001', 'QL001', NULL, '2026-10-20T12:10:00', N'Khách thay đổi nhu cầu', N'Đã duyệt', '2026-10-20T12:10:00', NULL),
-('DT004', 'HD20261018CA01001', 'NV001', 'QL001', NULL, '2026-10-20T12:10:00', N'Yêu cầu không phù hợp', N'Từ chối', '2026-10-20T12:10:00', N'Hàng không đủ điều kiện tiếp nhận');
+('DT202600001', 'HD20261018CA01001', 'NV001', 'QL001', 'PC202610190001', '2026-10-19T08:00:00', N'Khách trả một sản phẩm', N'Hoàn tất', '2026-10-19T09:00:00', NULL),
+('DT202600002', 'HD20261018CA01001', 'NV001', NULL, NULL, '2026-10-20T12:10:00', N'Khách yêu cầu trả hàng', N'Chờ duyệt', NULL, NULL),
+('DT202600003', 'HD20261018CA01001', 'NV001', 'QL001', NULL, '2026-10-20T12:10:00', N'Khách thay đổi nhu cầu', N'Đã duyệt', '2026-10-20T12:10:00', NULL),
+('DT202600004', 'HD20261018CA01001', 'NV001', 'QL001', NULL, '2026-10-20T12:10:00', N'Yêu cầu không phù hợp', N'Từ chối', '2026-10-20T12:10:00', N'Hàng không đủ điều kiện tiếp nhận');
 
 -- 13. ChiTietDoiTra
 CREATE TABLE ChiTietDoiTra (
@@ -542,10 +591,10 @@ INSERT INTO ChiTietDoiTra (
     MaPhieuDoiTra, MaHoaDon, MaSanPham, SoLuongTra, TinhTrangHang, LaQuaTang, LoaiTinhTrang, DanhSachSerialTra
 )
 VALUES
-('DT001', 'HD20261018CA01001', 'SP0001', 1, N'Đã kiểm tra và tiếp nhận', 0, N'Nguyên vẹn', 'SN-SP0001-0001'),
-('DT002', 'HD20261018CA01001', 'SP0001', 1, N'Đủ phụ kiện, chờ kiểm tra duyệt', 0, N'Nguyên vẹn', 'SN-SP0001-0002'),
-('DT003', 'HD20261018CA01001', 'SP0001', 1, N'Đã được quản lý kiểm tra', 0, N'Nguyên vẹn', 'SN-SP0001-0003'),
-('DT004', 'HD20261018CA01001', 'SP0001', 1, N'Thiếu phụ kiện', 0, N'Lỗi đổi trả', 'SN-SP0001-0004');
+('DT202600001', 'HD20261018CA01001', 'SP0001', 1, N'Đã kiểm tra và tiếp nhận', 0, N'Nguyên vẹn', 'SN-SP0001-0001'),
+('DT202600002', 'HD20261018CA01001', 'SP0001', 1, N'Đủ phụ kiện, chờ kiểm tra duyệt', 0, N'Nguyên vẹn', 'SN-SP0001-0002'),
+('DT202600003', 'HD20261018CA01001', 'SP0001', 1, N'Đã được quản lý kiểm tra', 0, N'Nguyên vẹn', 'SN-SP0001-0003'),
+('DT202600004', 'HD20261018CA01001', 'SP0001', 1, N'Thiếu phụ kiện', 0, N'Lỗi đổi trả', 'SN-SP0001-0004');
 
 -- 14. SanPhamSerial
 CREATE TABLE SanPhamSerial (
@@ -557,837 +606,878 @@ CREATE TABLE SanPhamSerial (
     MaHoaDonHienTai VARCHAR(17) NULL FOREIGN KEY REFERENCES HoaDon(MaHoaDon)
 );
 
--- SP0001: 30 máy nhập PN001 (SN-SP0001-0001 hoàn trả nguyên vẹn từ DT001 về kho; 0002..0008 đã bán trên HD20261018CA01001; 0009..0030 trong kho => 23 Trong kho)
+-- SP0001: 30 máy nhập PN202600001 (SN-SP0001-0001 hoàn trả nguyên vẹn từ DT202600001 về kho; 0002..0008 đã bán trên HD20261018CA01001; 0009..0030 trong kho => 23 Trong kho)
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0001-0001', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0002', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
-('SN-SP0001-0003', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
-('SN-SP0001-0004', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
-('SN-SP0001-0005', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
-('SN-SP0001-0006', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
-('SN-SP0001-0007', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
-('SN-SP0001-0008', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
-('SN-SP0001-0009', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0010', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0011', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0012', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0013', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0014', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0015', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0016', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0017', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0018', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0019', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0020', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0021', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0022', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0023', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0024', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0025', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0026', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0027', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0028', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0029', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL),
-('SN-SP0001-0030', 'SP0001', 'PN001', '2026-09-15T09:00:00', N'Trong kho', NULL);
+('SN-SP0001-0001', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0002', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
+('SN-SP0001-0003', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
+('SN-SP0001-0004', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
+('SN-SP0001-0005', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
+('SN-SP0001-0006', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
+('SN-SP0001-0007', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
+('SN-SP0001-0008', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Đã bán', 'HD20261018CA01001'),
+('SN-SP0001-0009', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0010', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0011', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0012', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0013', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0014', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0015', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0016', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0017', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0018', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0019', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0020', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0021', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0022', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0023', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0024', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0025', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0026', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0027', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0028', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0029', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL),
+('SN-SP0001-0030', 'SP0001', 'PN202600001', '2026-09-15T09:00:00', N'Trong kho', NULL);
 
--- SP0002: 30 máy nhập PN001 (0001..0003 đã bán trên HD20261018CA01001; 0004..0030 trong kho => 27 Trong kho)
+-- SP0002: 30 máy nhập PN202600001 (0001..0003 đã bán trên HD20261018CA01001; 0004..0030 trong kho => 27 Trong kho)
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0002-0001', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Đã bán', 'HD20261018CA01001'),
-('SN-SP0002-0002', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Đã bán', 'HD20261018CA01001'),
-('SN-SP0002-0003', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Đã bán', 'HD20261018CA01001'),
-('SN-SP0002-0004', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0005', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0006', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0007', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0008', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0009', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0010', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0011', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0012', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0013', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0014', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0015', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0016', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0017', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0018', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0019', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0020', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0021', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0022', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0023', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0024', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0025', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0026', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0027', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0028', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0029', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL),
-('SN-SP0002-0030', 'SP0002', 'PN001', '2026-09-25T09:00:00', N'Trong kho', NULL);
+('SN-SP0002-0001', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Đã bán', 'HD20261018CA01001'),
+('SN-SP0002-0002', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Đã bán', 'HD20261018CA01001'),
+('SN-SP0002-0003', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Đã bán', 'HD20261018CA01001'),
+('SN-SP0002-0004', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0005', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0006', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0007', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0008', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0009', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0010', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0011', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0012', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0013', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0014', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0015', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0016', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0017', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0018', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0019', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0020', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0021', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0022', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0023', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0024', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0025', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0026', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0027', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0028', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0029', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL),
+('SN-SP0002-0030', 'SP0002', 'PN202600001', '2026-09-25T09:00:00', N'Trong kho', NULL);
 
--- SP0003: 30 máy nhập PN001 (0001 đã bán trên HD20261019CA01001; 0002..0030 trong kho => 29 Trong kho)
+-- SP0003: 30 máy nhập PN202600001 (0001 đã bán trên HD20261019CA01001; 0002..0030 trong kho => 29 Trong kho)
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0003-0001', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Đã bán', 'HD20261019CA01001'),
-('SN-SP0003-0002', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0003', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0004', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0005', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0006', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0007', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0008', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0009', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0010', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0011', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0012', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0013', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0014', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0015', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0016', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0017', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0018', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0019', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0020', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0021', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0022', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0023', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0024', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0025', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0026', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0027', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0028', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0029', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL),
-('SN-SP0003-0030', 'SP0003', 'PN001', '2026-10-10T09:00:00', N'Trong kho', NULL);
+('SN-SP0003-0001', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Đã bán', 'HD20261019CA01001'),
+('SN-SP0003-0002', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0003', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0004', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0005', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0006', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0007', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0008', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0009', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0010', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0011', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0012', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0013', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0014', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0015', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0016', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0017', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0018', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0019', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0020', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0021', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0022', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0023', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0024', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0025', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0026', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0027', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0028', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0029', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL),
+('SN-SP0003-0030', 'SP0003', 'PN202600001', '2026-10-10T09:00:00', N'Trong kho', NULL);
 
 -- SP0004: 30 máy trong kho (lô > 60 ngày)
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0004-0001', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0002', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0003', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0004', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0005', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0006', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0007', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0008', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0009', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0010', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0011', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0012', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0013', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0014', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0015', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0016', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0017', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0018', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0019', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0020', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0021', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0022', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0023', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0024', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0025', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0026', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0027', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0028', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0029', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL),
-('SN-SP0004-0030', 'SP0004', 'PN001', '2026-09-15T09:30:00', N'Trong kho', NULL);
+('SN-SP0004-0001', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0002', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0003', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0004', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0005', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0006', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0007', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0008', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0009', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0010', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0011', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0012', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0013', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0014', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0015', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0016', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0017', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0018', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0019', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0020', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0021', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0022', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0023', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0024', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0025', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0026', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0027', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0028', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0029', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL),
+('SN-SP0004-0030', 'SP0004', 'PN202600001', '2026-09-15T09:30:00', N'Trong kho', NULL);
 
 -- SP0011: 30 máy trong kho (15 máy lô cũ > 45 ngày + 15 máy lô 17/10)
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0011-0001', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0002', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0003', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0004', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0005', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0006', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0007', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0008', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0009', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0010', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0011', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0012', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0013', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0014', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0015', 'SP0011', 'PN001', '2026-09-20T09:00:00', N'Trong kho', NULL),
-('SN-SP0011-0016', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0017', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0018', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0019', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0020', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0021', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0022', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0023', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0024', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0025', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0026', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0027', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0028', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0029', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL),
-('SN-SP0011-0030', 'SP0011', 'PN001', '2026-10-17T10:00:00', N'Trong kho', NULL);
+('SN-SP0011-0001', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0002', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0003', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0004', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0005', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0006', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0007', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0008', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0009', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0010', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0011', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0012', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0013', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0014', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0015', 'SP0011', 'PN202600001', '2026-09-20T09:00:00', N'Trong kho', NULL),
+('SN-SP0011-0016', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0017', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0018', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0019', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0020', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0021', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0022', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0023', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0024', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0025', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0026', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0027', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0028', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0029', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL),
+('SN-SP0011-0030', 'SP0011', 'PN202600001', '2026-10-17T10:00:00', N'Trong kho', NULL);
 
 -- SP0012: 30 máy trong kho (10 máy lô cũ > 45 ngày + 20 máy lô 05/11)
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0012-0001', 'SP0012', 'PN001', '2026-09-18T09:00:00', N'Trong kho', NULL),
-('SN-SP0012-0002', 'SP0012', 'PN001', '2026-09-18T09:00:00', N'Trong kho', NULL),
-('SN-SP0012-0003', 'SP0012', 'PN001', '2026-09-18T09:00:00', N'Trong kho', NULL),
-('SN-SP0012-0004', 'SP0012', 'PN001', '2026-09-18T09:00:00', N'Trong kho', NULL),
-('SN-SP0012-0005', 'SP0012', 'PN001', '2026-09-18T09:00:00', N'Trong kho', NULL),
-('SN-SP0012-0006', 'SP0012', 'PN001', '2026-09-18T09:00:00', N'Trong kho', NULL),
-('SN-SP0012-0007', 'SP0012', 'PN001', '2026-09-18T09:00:00', N'Trong kho', NULL),
-('SN-SP0012-0008', 'SP0012', 'PN001', '2026-09-18T09:00:00', N'Trong kho', NULL),
-('SN-SP0012-0009', 'SP0012', 'PN001', '2026-09-18T09:00:00', N'Trong kho', NULL),
-('SN-SP0012-0010', 'SP0012', 'PN001', '2026-09-18T09:00:00', N'Trong kho', NULL),
-('SN-SP0012-0011', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0012', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0013', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0014', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0015', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0016', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0017', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0018', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0019', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0020', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0021', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0022', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0023', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0024', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0025', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0026', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0027', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0028', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0029', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL),
-('SN-SP0012-0030', 'SP0012', 'PN001', '2026-11-05T10:00:00', N'Trong kho', NULL);
+('SN-SP0012-0001', 'SP0012', 'PN202600001', '2026-09-18T09:00:00', N'Trong kho', NULL),
+('SN-SP0012-0002', 'SP0012', 'PN202600001', '2026-09-18T09:00:00', N'Trong kho', NULL),
+('SN-SP0012-0003', 'SP0012', 'PN202600001', '2026-09-18T09:00:00', N'Trong kho', NULL),
+('SN-SP0012-0004', 'SP0012', 'PN202600001', '2026-09-18T09:00:00', N'Trong kho', NULL),
+('SN-SP0012-0005', 'SP0012', 'PN202600001', '2026-09-18T09:00:00', N'Trong kho', NULL),
+('SN-SP0012-0006', 'SP0012', 'PN202600001', '2026-09-18T09:00:00', N'Trong kho', NULL),
+('SN-SP0012-0007', 'SP0012', 'PN202600001', '2026-09-18T09:00:00', N'Trong kho', NULL),
+('SN-SP0012-0008', 'SP0012', 'PN202600001', '2026-09-18T09:00:00', N'Trong kho', NULL),
+('SN-SP0012-0009', 'SP0012', 'PN202600001', '2026-09-18T09:00:00', N'Trong kho', NULL),
+('SN-SP0012-0010', 'SP0012', 'PN202600001', '2026-09-18T09:00:00', N'Trong kho', NULL),
+('SN-SP0012-0011', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0012', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0013', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0014', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0015', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0016', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0017', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0018', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0019', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0020', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0021', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0022', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0023', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0024', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0025', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0026', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0027', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0028', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0029', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL),
+('SN-SP0012-0030', 'SP0012', 'PN202600001', '2026-11-05T10:00:00', N'Trong kho', NULL);
 
 -- SP0013: 30 máy mới nhập 15/11 trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0013-0001', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0002', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0003', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0004', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0005', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0006', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0007', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0008', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0009', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0010', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0011', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0012', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0013', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0014', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0015', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0016', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0017', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0018', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0019', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0020', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0021', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0022', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0023', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0024', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0025', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0026', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0027', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0028', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0029', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL),
-('SN-SP0013-0030', 'SP0013', 'PN001', '2026-11-15T10:00:00', N'Trong kho', NULL);
+('SN-SP0013-0001', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0002', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0003', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0004', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0005', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0006', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0007', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0008', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0009', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0010', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0011', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0012', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0013', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0014', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0015', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0016', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0017', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0018', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0019', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0020', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0021', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0022', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0023', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0024', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0025', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0026', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0027', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0028', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0029', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL),
+('SN-SP0013-0030', 'SP0013', 'PN202600001', '2026-11-15T10:00:00', N'Trong kho', NULL);
 
 -- SP0017: 12 Trong kho + 1 Đã bán
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0017-0001', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Đã bán', 'HD20261118CA01001'),
-('SN-SP0017-0002', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0017-0003', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0017-0004', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0017-0005', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0017-0006', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0017-0007', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0017-0008', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0017-0009', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0017-0010', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0017-0011', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0017-0012', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0017-0013', 'SP0017', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0017-0001', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Đã bán', 'HD20261118CA01001'),
+('SN-SP0017-0002', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0017-0003', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0017-0004', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0017-0005', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0017-0006', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0017-0007', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0017-0008', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0017-0009', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0017-0010', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0017-0011', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0017-0012', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0017-0013', 'SP0017', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0018: 8 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0018-0001', 'SP0018', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0018-0002', 'SP0018', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0018-0003', 'SP0018', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0018-0004', 'SP0018', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0018-0005', 'SP0018', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0018-0006', 'SP0018', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0018-0007', 'SP0018', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0018-0008', 'SP0018', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0018-0001', 'SP0018', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0018-0002', 'SP0018', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0018-0003', 'SP0018', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0018-0004', 'SP0018', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0018-0005', 'SP0018', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0018-0006', 'SP0018', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0018-0007', 'SP0018', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0018-0008', 'SP0018', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0019: 15 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0019-0001', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0002', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0003', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0004', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0005', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0006', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0007', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0008', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0009', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0010', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0011', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0012', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0013', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0014', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0019-0015', 'SP0019', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0019-0001', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0002', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0003', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0004', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0005', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0006', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0007', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0008', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0009', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0010', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0011', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0012', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0013', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0014', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0019-0015', 'SP0019', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0020: 14 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0020-0001', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0002', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0003', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0004', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0005', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0006', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0007', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0008', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0009', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0010', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0011', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0012', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0013', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL),
-('SN-SP0020-0014', 'SP0020', 'PN004', '2026-10-05T09:00:00', N'Trong kho', NULL);
+('SN-SP0020-0001', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0002', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0003', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0004', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0005', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0006', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0007', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0008', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0009', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0010', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0011', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0012', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0013', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL),
+('SN-SP0020-0014', 'SP0020', 'PN202600004', '2026-10-05T09:00:00', N'Trong kho', NULL);
 
 -- SP0021: 9 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0021-0001', 'SP0021', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0021-0002', 'SP0021', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0021-0003', 'SP0021', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0021-0004', 'SP0021', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0021-0005', 'SP0021', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0021-0006', 'SP0021', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0021-0007', 'SP0021', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0021-0008', 'SP0021', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0021-0009', 'SP0021', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0021-0001', 'SP0021', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0021-0002', 'SP0021', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0021-0003', 'SP0021', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0021-0004', 'SP0021', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0021-0005', 'SP0021', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0021-0006', 'SP0021', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0021-0007', 'SP0021', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0021-0008', 'SP0021', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0021-0009', 'SP0021', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0022: 10 Trong kho + 1 Đã bán
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0022-0001', 'SP0022', 'PN005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261118CA01001'),
-('SN-SP0022-0002', 'SP0022', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0022-0003', 'SP0022', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0022-0004', 'SP0022', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0022-0005', 'SP0022', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0022-0006', 'SP0022', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0022-0007', 'SP0022', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0022-0008', 'SP0022', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0022-0009', 'SP0022', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0022-0010', 'SP0022', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0022-0011', 'SP0022', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0022-0001', 'SP0022', 'PN202600005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261118CA01001'),
+('SN-SP0022-0002', 'SP0022', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0022-0003', 'SP0022', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0022-0004', 'SP0022', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0022-0005', 'SP0022', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0022-0006', 'SP0022', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0022-0007', 'SP0022', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0022-0008', 'SP0022', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0022-0009', 'SP0022', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0022-0010', 'SP0022', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0022-0011', 'SP0022', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0023: 16 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0023-0001', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0002', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0003', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0004', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0005', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0006', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0007', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0008', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0009', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0010', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0011', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0012', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0013', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0014', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0015', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0023-0016', 'SP0023', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0023-0001', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0002', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0003', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0004', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0005', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0006', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0007', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0008', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0009', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0010', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0011', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0012', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0013', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0014', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0015', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0023-0016', 'SP0023', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0024: 8 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0024-0001', 'SP0024', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0024-0002', 'SP0024', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0024-0003', 'SP0024', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0024-0004', 'SP0024', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0024-0005', 'SP0024', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0024-0006', 'SP0024', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0024-0007', 'SP0024', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0024-0008', 'SP0024', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0024-0001', 'SP0024', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0024-0002', 'SP0024', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0024-0003', 'SP0024', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0024-0004', 'SP0024', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0024-0005', 'SP0024', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0024-0006', 'SP0024', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0024-0007', 'SP0024', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0024-0008', 'SP0024', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0025: 10 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0025-0001', 'SP0025', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0025-0002', 'SP0025', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0025-0003', 'SP0025', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0025-0004', 'SP0025', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0025-0005', 'SP0025', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0025-0006', 'SP0025', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0025-0007', 'SP0025', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0025-0008', 'SP0025', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0025-0009', 'SP0025', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0025-0010', 'SP0025', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0025-0001', 'SP0025', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0025-0002', 'SP0025', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0025-0003', 'SP0025', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0025-0004', 'SP0025', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0025-0005', 'SP0025', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0025-0006', 'SP0025', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0025-0007', 'SP0025', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0025-0008', 'SP0025', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0025-0009', 'SP0025', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0025-0010', 'SP0025', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0026: 15 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0026-0001', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0002', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0003', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0004', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0005', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0006', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0007', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0008', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0009', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0010', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0011', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0012', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0013', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0014', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0026-0015', 'SP0026', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0026-0001', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0002', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0003', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0004', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0005', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0006', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0007', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0008', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0009', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0010', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0011', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0012', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0013', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0014', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0026-0015', 'SP0026', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0027: 7 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0027-0001', 'SP0027', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0027-0002', 'SP0027', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0027-0003', 'SP0027', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0027-0004', 'SP0027', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0027-0005', 'SP0027', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0027-0006', 'SP0027', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0027-0007', 'SP0027', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0027-0001', 'SP0027', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0027-0002', 'SP0027', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0027-0003', 'SP0027', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0027-0004', 'SP0027', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0027-0005', 'SP0027', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0027-0006', 'SP0027', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0027-0007', 'SP0027', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0028: 12 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0028-0001', 'SP0028', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0028-0002', 'SP0028', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0028-0003', 'SP0028', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0028-0004', 'SP0028', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0028-0005', 'SP0028', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0028-0006', 'SP0028', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0028-0007', 'SP0028', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0028-0008', 'SP0028', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0028-0009', 'SP0028', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0028-0010', 'SP0028', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0028-0011', 'SP0028', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0028-0012', 'SP0028', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0028-0001', 'SP0028', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0028-0002', 'SP0028', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0028-0003', 'SP0028', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0028-0004', 'SP0028', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0028-0005', 'SP0028', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0028-0006', 'SP0028', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0028-0007', 'SP0028', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0028-0008', 'SP0028', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0028-0009', 'SP0028', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0028-0010', 'SP0028', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0028-0011', 'SP0028', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0028-0012', 'SP0028', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0029: 12 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0029-0001', 'SP0029', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0029-0002', 'SP0029', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0029-0003', 'SP0029', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0029-0004', 'SP0029', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0029-0005', 'SP0029', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0029-0006', 'SP0029', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0029-0007', 'SP0029', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0029-0008', 'SP0029', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0029-0009', 'SP0029', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0029-0010', 'SP0029', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0029-0011', 'SP0029', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0029-0012', 'SP0029', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0029-0001', 'SP0029', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0029-0002', 'SP0029', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0029-0003', 'SP0029', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0029-0004', 'SP0029', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0029-0005', 'SP0029', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0029-0006', 'SP0029', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0029-0007', 'SP0029', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0029-0008', 'SP0029', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0029-0009', 'SP0029', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0029-0010', 'SP0029', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0029-0011', 'SP0029', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0029-0012', 'SP0029', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0030: 18 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0030-0001', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0002', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0003', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0004', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0005', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0006', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0007', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0008', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0009', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0010', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0011', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0012', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0013', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0014', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0015', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0016', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0017', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0030-0018', 'SP0030', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0030-0001', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0002', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0003', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0004', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0005', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0006', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0007', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0008', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0009', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0010', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0011', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0012', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0013', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0014', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0015', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0016', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0017', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0030-0018', 'SP0030', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0031: 8 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0031-0001', 'SP0031', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0031-0002', 'SP0031', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0031-0003', 'SP0031', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0031-0004', 'SP0031', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0031-0005', 'SP0031', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0031-0006', 'SP0031', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0031-0007', 'SP0031', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0031-0008', 'SP0031', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0031-0001', 'SP0031', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0031-0002', 'SP0031', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0031-0003', 'SP0031', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0031-0004', 'SP0031', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0031-0005', 'SP0031', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0031-0006', 'SP0031', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0031-0007', 'SP0031', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0031-0008', 'SP0031', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0032: 10 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0032-0001', 'SP0032', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0032-0002', 'SP0032', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0032-0003', 'SP0032', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0032-0004', 'SP0032', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0032-0005', 'SP0032', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0032-0006', 'SP0032', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0032-0007', 'SP0032', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0032-0008', 'SP0032', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0032-0009', 'SP0032', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0032-0010', 'SP0032', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0032-0001', 'SP0032', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0032-0002', 'SP0032', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0032-0003', 'SP0032', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0032-0004', 'SP0032', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0032-0005', 'SP0032', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0032-0006', 'SP0032', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0032-0007', 'SP0032', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0032-0008', 'SP0032', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0032-0009', 'SP0032', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0032-0010', 'SP0032', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0033: 12 Trong kho + 2 Đã bán
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0033-0001', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261125CA02001'),
-('SN-SP0033-0002', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261125CA02001'),
-('SN-SP0033-0003', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0033-0004', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0033-0005', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0033-0006', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0033-0007', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0033-0008', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0033-0009', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0033-0010', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0033-0011', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0033-0012', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0033-0013', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0033-0014', 'SP0033', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0033-0001', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261125CA02001'),
+('SN-SP0033-0002', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261125CA02001'),
+('SN-SP0033-0003', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0033-0004', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0033-0005', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0033-0006', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0033-0007', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0033-0008', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0033-0009', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0033-0010', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0033-0011', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0033-0012', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0033-0013', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0033-0014', 'SP0033', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0034: 14 Trong kho + 1 Đã bán
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0034-0001', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261118CA01001'),
-('SN-SP0034-0002', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0003', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0004', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0005', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0006', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0007', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0008', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0009', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0010', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0011', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0012', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0013', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0014', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0034-0015', 'SP0034', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0034-0001', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261118CA01001'),
+('SN-SP0034-0002', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0003', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0004', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0005', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0006', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0007', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0008', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0009', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0010', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0011', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0012', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0013', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0014', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0034-0015', 'SP0034', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0035: 10 Trong kho + 1 Đã bán
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0035-0001', 'SP0035', 'PN005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261125CA02001'),
-('SN-SP0035-0002', 'SP0035', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0035-0003', 'SP0035', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0035-0004', 'SP0035', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0035-0005', 'SP0035', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0035-0006', 'SP0035', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0035-0007', 'SP0035', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0035-0008', 'SP0035', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0035-0009', 'SP0035', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0035-0010', 'SP0035', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0035-0011', 'SP0035', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0035-0001', 'SP0035', 'PN202600005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261125CA02001'),
+('SN-SP0035-0002', 'SP0035', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0035-0003', 'SP0035', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0035-0004', 'SP0035', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0035-0005', 'SP0035', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0035-0006', 'SP0035', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0035-0007', 'SP0035', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0035-0008', 'SP0035', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0035-0009', 'SP0035', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0035-0010', 'SP0035', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0035-0011', 'SP0035', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0036: 16 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0036-0001', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0002', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0003', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0004', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0005', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0006', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0007', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0008', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0009', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0010', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0011', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0012', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0013', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0014', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0015', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0036-0016', 'SP0036', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0036-0001', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0002', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0003', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0004', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0005', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0006', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0007', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0008', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0009', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0010', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0011', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0012', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0013', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0014', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0015', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0036-0016', 'SP0036', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0037: 18 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0037-0001', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0002', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0003', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0004', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0005', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0006', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0007', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0008', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0009', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0010', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0011', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0012', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0013', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0014', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0015', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0016', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0017', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0037-0018', 'SP0037', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0037-0001', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0002', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0003', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0004', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0005', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0006', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0007', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0008', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0009', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0010', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0011', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0012', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0013', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0014', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0015', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0016', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0017', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0037-0018', 'SP0037', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0038: 12 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0038-0001', 'SP0038', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0038-0002', 'SP0038', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0038-0003', 'SP0038', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0038-0004', 'SP0038', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0038-0005', 'SP0038', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0038-0006', 'SP0038', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0038-0007', 'SP0038', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0038-0008', 'SP0038', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0038-0009', 'SP0038', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0038-0010', 'SP0038', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0038-0011', 'SP0038', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0038-0012', 'SP0038', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0038-0001', 'SP0038', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0038-0002', 'SP0038', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0038-0003', 'SP0038', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0038-0004', 'SP0038', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0038-0005', 'SP0038', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0038-0006', 'SP0038', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0038-0007', 'SP0038', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0038-0008', 'SP0038', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0038-0009', 'SP0038', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0038-0010', 'SP0038', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0038-0011', 'SP0038', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0038-0012', 'SP0038', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0039: 8 Trong kho + 1 Đã bán
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0039-0001', 'SP0039', 'PN005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261125CA02001'),
-('SN-SP0039-0002', 'SP0039', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0039-0003', 'SP0039', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0039-0004', 'SP0039', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0039-0005', 'SP0039', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0039-0006', 'SP0039', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0039-0007', 'SP0039', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0039-0008', 'SP0039', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0039-0009', 'SP0039', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0039-0001', 'SP0039', 'PN202600005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261125CA02001'),
+('SN-SP0039-0002', 'SP0039', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0039-0003', 'SP0039', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0039-0004', 'SP0039', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0039-0005', 'SP0039', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0039-0006', 'SP0039', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0039-0007', 'SP0039', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0039-0008', 'SP0039', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0039-0009', 'SP0039', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0040: 11 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0040-0001', 'SP0040', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0040-0002', 'SP0040', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0040-0003', 'SP0040', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0040-0004', 'SP0040', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0040-0005', 'SP0040', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0040-0006', 'SP0040', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0040-0007', 'SP0040', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0040-0008', 'SP0040', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0040-0009', 'SP0040', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0040-0010', 'SP0040', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0040-0011', 'SP0040', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0040-0001', 'SP0040', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0040-0002', 'SP0040', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0040-0003', 'SP0040', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0040-0004', 'SP0040', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0040-0005', 'SP0040', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0040-0006', 'SP0040', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0040-0007', 'SP0040', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0040-0008', 'SP0040', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0040-0009', 'SP0040', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0040-0010', 'SP0040', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0040-0011', 'SP0040', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0041: 10 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0041-0001', 'SP0041', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0041-0002', 'SP0041', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0041-0003', 'SP0041', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0041-0004', 'SP0041', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0041-0005', 'SP0041', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0041-0006', 'SP0041', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0041-0007', 'SP0041', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0041-0008', 'SP0041', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0041-0009', 'SP0041', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0041-0010', 'SP0041', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0041-0001', 'SP0041', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0041-0002', 'SP0041', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0041-0003', 'SP0041', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0041-0004', 'SP0041', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0041-0005', 'SP0041', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0041-0006', 'SP0041', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0041-0007', 'SP0041', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0041-0008', 'SP0041', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0041-0009', 'SP0041', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0041-0010', 'SP0041', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0042: 9 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0042-0001', 'SP0042', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0042-0002', 'SP0042', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0042-0003', 'SP0042', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0042-0004', 'SP0042', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0042-0005', 'SP0042', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0042-0006', 'SP0042', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0042-0007', 'SP0042', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0042-0008', 'SP0042', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0042-0009', 'SP0042', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0042-0001', 'SP0042', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0042-0002', 'SP0042', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0042-0003', 'SP0042', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0042-0004', 'SP0042', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0042-0005', 'SP0042', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0042-0006', 'SP0042', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0042-0007', 'SP0042', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0042-0008', 'SP0042', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0042-0009', 'SP0042', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0043: 7 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0043-0001', 'SP0043', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0043-0002', 'SP0043', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0043-0003', 'SP0043', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0043-0004', 'SP0043', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0043-0005', 'SP0043', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0043-0006', 'SP0043', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0043-0007', 'SP0043', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0043-0001', 'SP0043', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0043-0002', 'SP0043', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0043-0003', 'SP0043', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0043-0004', 'SP0043', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0043-0005', 'SP0043', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0043-0006', 'SP0043', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0043-0007', 'SP0043', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0044: 10 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0044-0001', 'SP0044', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0044-0002', 'SP0044', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0044-0003', 'SP0044', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0044-0004', 'SP0044', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0044-0005', 'SP0044', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0044-0006', 'SP0044', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0044-0007', 'SP0044', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0044-0008', 'SP0044', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0044-0009', 'SP0044', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0044-0010', 'SP0044', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0044-0001', 'SP0044', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0044-0002', 'SP0044', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0044-0003', 'SP0044', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0044-0004', 'SP0044', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0044-0005', 'SP0044', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0044-0006', 'SP0044', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0044-0007', 'SP0044', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0044-0008', 'SP0044', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0044-0009', 'SP0044', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0044-0010', 'SP0044', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0045: 12 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0045-0001', 'SP0045', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0045-0002', 'SP0045', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0045-0003', 'SP0045', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0045-0004', 'SP0045', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0045-0005', 'SP0045', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0045-0006', 'SP0045', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0045-0007', 'SP0045', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0045-0008', 'SP0045', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0045-0009', 'SP0045', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0045-0010', 'SP0045', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0045-0011', 'SP0045', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0045-0012', 'SP0045', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0045-0001', 'SP0045', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0045-0002', 'SP0045', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0045-0003', 'SP0045', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0045-0004', 'SP0045', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0045-0005', 'SP0045', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0045-0006', 'SP0045', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0045-0007', 'SP0045', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0045-0008', 'SP0045', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0045-0009', 'SP0045', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0045-0010', 'SP0045', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0045-0011', 'SP0045', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0045-0012', 'SP0045', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0046: 9 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0046-0001', 'SP0046', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0046-0002', 'SP0046', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0046-0003', 'SP0046', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0046-0004', 'SP0046', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0046-0005', 'SP0046', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0046-0006', 'SP0046', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0046-0007', 'SP0046', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0046-0008', 'SP0046', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0046-0009', 'SP0046', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0046-0001', 'SP0046', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0046-0002', 'SP0046', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0046-0003', 'SP0046', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0046-0004', 'SP0046', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0046-0005', 'SP0046', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0046-0006', 'SP0046', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0046-0007', 'SP0046', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0046-0008', 'SP0046', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0046-0009', 'SP0046', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0047: 12 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0047-0001', 'SP0047', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0047-0002', 'SP0047', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0047-0003', 'SP0047', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0047-0004', 'SP0047', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0047-0005', 'SP0047', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0047-0006', 'SP0047', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0047-0007', 'SP0047', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0047-0008', 'SP0047', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0047-0009', 'SP0047', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0047-0010', 'SP0047', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0047-0011', 'SP0047', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0047-0012', 'SP0047', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0047-0001', 'SP0047', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0047-0002', 'SP0047', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0047-0003', 'SP0047', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0047-0004', 'SP0047', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0047-0005', 'SP0047', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0047-0006', 'SP0047', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0047-0007', 'SP0047', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0047-0008', 'SP0047', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0047-0009', 'SP0047', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0047-0010', 'SP0047', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0047-0011', 'SP0047', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0047-0012', 'SP0047', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0048: 10 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0048-0001', 'SP0048', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0048-0002', 'SP0048', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0048-0003', 'SP0048', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0048-0004', 'SP0048', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0048-0005', 'SP0048', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0048-0006', 'SP0048', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0048-0007', 'SP0048', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0048-0008', 'SP0048', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0048-0009', 'SP0048', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0048-0010', 'SP0048', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0048-0001', 'SP0048', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0048-0002', 'SP0048', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0048-0003', 'SP0048', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0048-0004', 'SP0048', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0048-0005', 'SP0048', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0048-0006', 'SP0048', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0048-0007', 'SP0048', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0048-0008', 'SP0048', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0048-0009', 'SP0048', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0048-0010', 'SP0048', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0049: 11 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0049-0001', 'SP0049', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0049-0002', 'SP0049', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0049-0003', 'SP0049', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0049-0004', 'SP0049', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0049-0005', 'SP0049', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0049-0006', 'SP0049', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0049-0007', 'SP0049', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0049-0008', 'SP0049', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0049-0009', 'SP0049', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0049-0010', 'SP0049', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0049-0011', 'SP0049', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0049-0001', 'SP0049', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0049-0002', 'SP0049', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0049-0003', 'SP0049', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0049-0004', 'SP0049', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0049-0005', 'SP0049', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0049-0006', 'SP0049', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0049-0007', 'SP0049', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0049-0008', 'SP0049', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0049-0009', 'SP0049', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0049-0010', 'SP0049', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0049-0011', 'SP0049', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0050: 9 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0050-0001', 'SP0050', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0050-0002', 'SP0050', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0050-0003', 'SP0050', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0050-0004', 'SP0050', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0050-0005', 'SP0050', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0050-0006', 'SP0050', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0050-0007', 'SP0050', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0050-0008', 'SP0050', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0050-0009', 'SP0050', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0050-0001', 'SP0050', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0050-0002', 'SP0050', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0050-0003', 'SP0050', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0050-0004', 'SP0050', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0050-0005', 'SP0050', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0050-0006', 'SP0050', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0050-0007', 'SP0050', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0050-0008', 'SP0050', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0050-0009', 'SP0050', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0058: 6 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0058-0001', 'SP0058', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0058-0002', 'SP0058', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0058-0003', 'SP0058', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0058-0004', 'SP0058', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0058-0005', 'SP0058', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0058-0006', 'SP0058', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0058-0001', 'SP0058', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0058-0002', 'SP0058', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0058-0003', 'SP0058', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0058-0004', 'SP0058', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0058-0005', 'SP0058', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0058-0006', 'SP0058', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0059: 9 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0059-0001', 'SP0059', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0059-0002', 'SP0059', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0059-0003', 'SP0059', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0059-0004', 'SP0059', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0059-0005', 'SP0059', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0059-0006', 'SP0059', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0059-0007', 'SP0059', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0059-0008', 'SP0059', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0059-0009', 'SP0059', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0059-0001', 'SP0059', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0059-0002', 'SP0059', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0059-0003', 'SP0059', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0059-0004', 'SP0059', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0059-0005', 'SP0059', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0059-0006', 'SP0059', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0059-0007', 'SP0059', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0059-0008', 'SP0059', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0059-0009', 'SP0059', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0060: 10 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0060-0001', 'SP0060', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0060-0002', 'SP0060', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0060-0003', 'SP0060', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0060-0004', 'SP0060', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0060-0005', 'SP0060', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0060-0006', 'SP0060', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0060-0007', 'SP0060', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0060-0008', 'SP0060', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0060-0009', 'SP0060', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0060-0010', 'SP0060', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0060-0001', 'SP0060', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0060-0002', 'SP0060', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0060-0003', 'SP0060', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0060-0004', 'SP0060', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0060-0005', 'SP0060', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0060-0006', 'SP0060', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0060-0007', 'SP0060', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0060-0008', 'SP0060', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0060-0009', 'SP0060', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0060-0010', 'SP0060', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0061: 8 Trong kho
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0061-0001', 'SP0061', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0061-0002', 'SP0061', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0061-0003', 'SP0061', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0061-0004', 'SP0061', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0061-0005', 'SP0061', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0061-0006', 'SP0061', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0061-0007', 'SP0061', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0061-0008', 'SP0061', 'PN004', '2026-09-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0061-0001', 'SP0061', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0061-0002', 'SP0061', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0061-0003', 'SP0061', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0061-0004', 'SP0061', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0061-0005', 'SP0061', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0061-0006', 'SP0061', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0061-0007', 'SP0061', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0061-0008', 'SP0061', 'PN202600004', '2026-09-12T09:00:00', N'Trong kho', NULL);
 
 -- SP0063: 12 Trong kho + 2 Đã bán
 INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
 VALUES
-('SN-SP0063-0001', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261125CA02001'),
-('SN-SP0063-0002', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261125CA02001'),
-('SN-SP0063-0003', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0063-0004', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0063-0005', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0063-0006', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0063-0007', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0063-0008', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0063-0009', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0063-0010', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0063-0011', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0063-0012', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0063-0013', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL),
-('SN-SP0063-0014', 'SP0063', 'PN005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+('SN-SP0063-0001', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261125CA02001'),
+('SN-SP0063-0002', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Đã bán', 'HD20261125CA02001'),
+('SN-SP0063-0003', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0063-0004', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0063-0005', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0063-0006', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0063-0007', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0063-0008', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0063-0009', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0063-0010', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0063-0011', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0063-0012', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0063-0013', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0063-0014', 'SP0063', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
+
+INSERT INTO SanPhamSerial (SoSerial, MaSanPham, MaPhieuNhap, NgayNhap, TrangThai, MaHoaDonHienTai)
+VALUES
+('SN-SP0067-0001', 'SP0067', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0067-0002', 'SP0067', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0067-0003', 'SP0067', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0067-0004', 'SP0067', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0067-0005', 'SP0067', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0067-0006', 'SP0067', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0067-0007', 'SP0067', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0067-0008', 'SP0067', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0067-0009', 'SP0067', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0067-0010', 'SP0067', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0068-0001', 'SP0068', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0068-0002', 'SP0068', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0068-0003', 'SP0068', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0068-0004', 'SP0068', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0068-0005', 'SP0068', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0068-0006', 'SP0068', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0068-0007', 'SP0068', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0068-0008', 'SP0068', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0068-0009', 'SP0068', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0069-0001', 'SP0069', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0069-0002', 'SP0069', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0069-0003', 'SP0069', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0069-0004', 'SP0069', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0069-0005', 'SP0069', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0069-0006', 'SP0069', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0069-0007', 'SP0069', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0069-0008', 'SP0069', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0069-0009', 'SP0069', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0069-0010', 'SP0069', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0069-0011', 'SP0069', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0070-0001', 'SP0070', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0070-0002', 'SP0070', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0070-0003', 'SP0070', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0070-0004', 'SP0070', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0070-0005', 'SP0070', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0070-0006', 'SP0070', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0070-0007', 'SP0070', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL),
+('SN-SP0070-0008', 'SP0070', 'PN202600005', '2026-11-12T09:00:00', N'Trong kho', NULL);
 
 -- 15. KhuyenMai_SanPham
 CREATE TABLE KhuyenMai_SanPham (
@@ -1460,7 +1550,15 @@ VALUES
 ('KM2026008', 'SP0040'),
 ('KM2026008', 'SP0041'),
 ('KM2026008', 'SP0042'),
-('KM2026008', 'SP0043');
+('KM2026008', 'SP0043'),
+('KM2026007', 'SP0067'),
+('KM2026007', 'SP0068'),
+('KM2026007', 'SP0069'),
+('KM2026007', 'SP0070'),
+('KM2026008', 'SP0067'),
+('KM2026008', 'SP0068'),
+('KM2026008', 'SP0069'),
+('KM2026008', 'SP0070');
 
 -- 16. NhatKyHeThong
 CREATE TABLE NhatKyHeThong (
@@ -1476,11 +1574,44 @@ INSERT INTO NhatKyHeThong (
     TenDangNhap, MaPhanCong, HanhDong, ThoiGian, ChiTiet
 )
 VALUES
-('QL001', NULL, N'DUYET_NHAP_HANG', '2026-10-17T10:00:00', N'Duyệt phiếu nhập PN001 gồm 16 mặt hàng'),
+('QL001', NULL, N'DUYET_NHAP_HANG', '2026-10-17T10:00:00', N'Duyệt phiếu nhập PN202600001 gồm 16 mặt hàng'),
 ('NV001', 'PC202610180001', N'MO_CA', '2026-10-18T07:55:00', N'Mở ca CA01 tại QUAY_01 với quỹ đầu ca 20,000,000đ'),
 ('NV001', 'PC202610180001', N'THANH_TOAN_HOA_DON', '2026-10-18T10:00:00', N'Thanh toán tiền mặt hóa đơn HD20261018CA01001'),
-('NV001', 'PC202610180001', N'DONG_CA', '2026-10-18T12:05:00', N'Đóng ca CA01 tại QUAY_01, thực đếm 168,387,800đ'),
-('QL001', NULL, N'DUYET_DOI_TRA', '2026-10-19T09:00:00', N'Hoàn tất phiếu đổi trả DT001 cho Serial SN-SP0001-0001'),
+('NV001', 'PC202610180001', N'DONG_CA', '2026-10-18T12:05:00', N'Đóng ca CA01 tại QUAY_01, thực đếm 168,388,000đ'),
+('QL001', NULL, N'DUYET_DOI_TRA', '2026-10-19T09:00:00', N'Hoàn tất phiếu đổi trả DT202600001 cho Serial SN-SP0001-0001'),
 ('NV001', 'PC202610190001', N'HUY_HOA_DON', '2026-10-19T11:05:00', N'Hủy hóa đơn nháp HD20261019CA01003');
 
+GO
+
+ALTER TABLE dbo.KhachHang ADD CONSTRAINT CK_KhachHang_MaTheoNam CHECK (
+    DATALENGTH(MaKhachHang) = 10 AND MaKhachHang COLLATE Latin1_General_100_BIN2
+    LIKE 'KH[1-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND RIGHT(MaKhachHang, 4) <> '0000'
+);
+ALTER TABLE dbo.PhieuNhapHang ADD CONSTRAINT CK_PhieuNhapHang_MaTheoNam CHECK (
+    DATALENGTH(MaPhieuNhap) = 11 AND MaPhieuNhap COLLATE Latin1_General_100_BIN2
+    LIKE 'PN[1-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND RIGHT(MaPhieuNhap, 5) <> '00000'
+);
+ALTER TABLE dbo.PhieuDoiTra ADD CONSTRAINT CK_PhieuDoiTra_MaTheoNam CHECK (
+    DATALENGTH(MaPhieuDoiTra) = 11 AND MaPhieuDoiTra COLLATE Latin1_General_100_BIN2
+    LIKE 'DT[1-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' AND RIGHT(MaPhieuDoiTra, 5) <> '00000'
+);
+GO
+
+-- Cập nhật giá vốn cho cơ sở dữ liệu đang sử dụng
+IF COL_LENGTH(N'dbo.ChiTietHoaDon', N'GiaVonLucBan') IS NULL
+    ALTER TABLE dbo.ChiTietHoaDon ADD GiaVonLucBan DECIMAL(19,2) NULL;
+GO
+UPDATE d SET GiaVonLucBan = COALESCE(g.DonGiaNhap, sp.GiaNhap)
+FROM dbo.ChiTietHoaDon d
+JOIN dbo.HoaDon h ON h.MaHoaDon=d.MaHoaDon
+JOIN dbo.SanPham sp ON sp.MaSanPham=d.MaSanPham
+OUTER APPLY (
+    SELECT TOP (1) ct.DonGiaNhap
+    FROM dbo.ChiTietPhieuNhapHang ct
+    JOIN dbo.PhieuNhapHang pn ON pn.MaPhieuNhap=ct.MaPhieuNhap
+    WHERE ct.MaSanPham=d.MaSanPham AND pn.TrangThai=N'Đã nhập'
+      AND pn.NgayDuyet<=h.NgayThanhToan
+    ORDER BY pn.NgayDuyet DESC, pn.MaPhieuNhap DESC
+) g
+WHERE h.TrangThaiThanhToan=N'Đã thanh toán' AND d.GiaVonLucBan IS NULL;
 GO

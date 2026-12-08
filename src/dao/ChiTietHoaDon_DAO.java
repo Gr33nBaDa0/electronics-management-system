@@ -28,7 +28,7 @@ public class ChiTietHoaDon_DAO {
             return ds;
         }
         String sql =
-                "SELECT d.MaHoaDon, d.SoLuong, d.DonGia, d.LaQuaTang, d.DanhSachSerial, s.* "
+                "SELECT d.MaHoaDon, d.SoLuong, d.DonGia, d.GiaVonLucBan, d.LaQuaTang, d.DanhSachSerial, s.* "
                         + "FROM dbo.ChiTietHoaDon d "
                         + "JOIN dbo.SanPham s ON s.MaSanPham = d.MaSanPham "
                         + "WHERE d.MaHoaDon = ? "
@@ -41,6 +41,7 @@ public class ChiTietHoaDon_DAO {
                     d.setHoaDon(hoaDon);
                     SanPham sanPham = SanPham_DAO.docSanPham(rs);
                     d.setSanPham(sanPham);
+                    d.setGiaVonLucBan(rs.getDouble("GiaVonLucBan"));
                     d.setSoLuong(rs.getInt("SoLuong"));
                     boolean quaTang = rs.getBoolean("LaQuaTang");
                     d.setLaQuaTang(quaTang);

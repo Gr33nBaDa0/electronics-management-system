@@ -29,9 +29,22 @@ public class HoaDon_BUS {
         return dao.timKiem(tuKhoa, tu, den, trangThai, hinhThuc);
     }
 
+    public List<HoaDon> timTheoPhanCong(String maPhanCong, String trangThai) throws SQLException {
+        return dao.timTheoPhanCong(maPhanCong, trangThai);
+    }
+
+    public int huyTatCaDonNhapTrongCa(String maPhanCong, TaiKhoan tk) throws SQLException {
+        return dao.huyTatCaDonNhapTrongCa(maPhanCong, tk);
+    }
+
     public List<Object[]> topSanPhamBanChay(int gioiHan) throws SQLException {
         int mucGioiHan = gioiHan <= 0 ? 8 : gioiHan;
-        return dao.topSanPhamBanChay(mucGioiHan);
+        LocalDate den = LocalDate.now();
+        return dao.topSanPhamBanChay(mucGioiHan, den.minusDays(29), den, null, null);
+    }
+
+    public List<Object[]> topSanPhamBanChay(int gioiHan, LocalDate tu, LocalDate den, String maNV, String maPC) throws SQLException {
+        return dao.topSanPhamBanChay(gioiHan, tu, den, maNV, maPC);
     }
 
     public void kiemTraGioHangHopLe(HoaDon h, List<ChiTietHoaDon> ds) throws SQLException {
@@ -56,7 +69,7 @@ public class HoaDon_BUS {
             }
             if (d.getSanPham().isQuanLySerial()) {
                 List<String> serials = d.tachDanhSachSerial();
-                if (serials.size() != d.getSoLuong()) {
+                if (!serials.isEmpty() && serials.size() != d.getSoLuong()) {
                     throw new SQLException(
                             "Sản phẩm '"
                                     + d.getSanPham().getTenSanPham()
@@ -108,7 +121,7 @@ public class HoaDon_BUS {
     }
 
     public double thanhToan(
-            String ma, String hinhThuc, double tienNhan, boolean xacNhanQR, TaiKhoan tk)
+            String ma, String hinhThuc, double tienNhan, boolean xacNhanQR, double tongDaHienThi, TaiKhoan tk)
             throws SQLException {
         if (ma == null || ma.trim().isEmpty()) {
             throw new SQLException("Mã hóa đơn cần thanh toán không hợp lệ.");
@@ -119,7 +132,7 @@ public class HoaDon_BUS {
         if ("Chuyển khoản QR".equals(hinhThuc) && !xacNhanQR) {
             throw new SQLException("Chưa xác nhận tiền chuyển khoản đã vào.");
         }
-        return dao.thanhToan(ma.trim(), hinhThuc, tienNhan, xacNhanQR, tk);
+        return dao.thanhToan(ma.trim(), hinhThuc, tienNhan, xacNhanQR, tongDaHienThi, tk);
     }
 
     public void huy(String ma, TaiKhoan tk) throws SQLException {

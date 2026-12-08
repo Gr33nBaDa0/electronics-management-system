@@ -264,6 +264,13 @@ public class ChuongTrinhKhuyenMai {
         return HoaDon.lamTronTien(tong);
     }
 
+    public boolean duTonQuaTang(SanPham qua, int soLuongDaMuaCungMa) {
+        if (!MUA_TANG.equals(getLoaiKhuyenMai())) return true;
+        return qua != null && qua.getMaSanPham().equalsIgnoreCase(getMaSanPhamTang())
+                && "Đang bán".equals(qua.getTrangThai()) && getSoLuongTang() > 0
+                && (long) soLuongDaMuaCungMa + getSoLuongTang() <= qua.getSoLuongTon();
+    }
+
     public boolean duDieuKienApDung(List<ChiTietHoaDon> gio, LocalDate ngay) {
         if (!isDangHieuLuc(ngay) || gio == null || gio.isEmpty()) {
             return false;
@@ -402,8 +409,23 @@ public class ChuongTrinhKhuyenMai {
     }
 
     private static String dinhDangSo(double n) {
-        return new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.US))
-                .format(HoaDon.lamTronTien(n));
+        DecimalFormatSymbols sym = DecimalFormatSymbols.getInstance(Locale.US);
+        sym.setGroupingSeparator('.');
+        sym.setDecimalSeparator(',');
+        return new DecimalFormat("#,##0", sym).format(Math.round(HoaDon.lamTronTien(n)));
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof ChuongTrinhKhuyenMai)) return false;
+        ChuongTrinhKhuyenMai that = (ChuongTrinhKhuyenMai) o;
+        return java.util.Objects.equals(maKhuyenMai, that.maKhuyenMai);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(maKhuyenMai);
     }
 
     @Override

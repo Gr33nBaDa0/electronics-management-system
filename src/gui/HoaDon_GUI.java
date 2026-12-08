@@ -1,7 +1,6 @@
 package gui;
 
-import connectDB.ConnectDB;
-
+import bus.ChiTietDoiTra_BUS;
 import bus.ChiTietHoaDon_BUS;
 import bus.HoaDon_BUS;
 
@@ -64,13 +63,11 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
     private final JComboBox<String>
             tt = new JComboBox<>(new String[] {"", "Chưa thanh toán", "Đã thanh toán", "Đã hủy"}),
             ht = new JComboBox<>(new String[] {"", "Tiền mặt", "Chuyển khoản QR"});
-    private final JButton btnTim = taoNut("Tìm / lọc"),
-            btnXem = taoNut("Xem chi tiết"),
-            btnIn = taoNut("Xuất PDF A4"),
-            btnInBill = taoNut("In bill nhiệt 80mm"),
+    private final JButton btnXem = taoNut("Xem chi tiết"),
+            btnInBill = taoNut("Xem trước & In bill"),
             btnMo = taoNut("Mở đơn tại POS"),
             btnHuy = taoNut("Hủy đơn"),
-            btnBo = taoNut("Bỏ lọc"),
+            btnBo = taoNut("Làm mới"),
             btnBH = GiaoDien.nutChinh("Tra bảo hành · Serial");
     private final DefaultTableModel model =
             taoModel(
@@ -92,17 +89,17 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
         this.tk = tk;
         this.pos = pos;
         txtTim.setText(sdt);
-        txtTim.setToolTipText("Nhập Mã hóa đơn, SĐT khách hàng hoặc Số Serial/IMEI của máy");
+        txtTim.setToolTipText("Nhập Mã hóa đơn, Số điện thoại khách hàng hoặc Số Serial/IMEI của máy");
         GiaoDien.boCuc(this);
         JPanel loc =
                 GiaoDien.form(
                         3,
-                        "Mã HĐ / SĐT / Số Serial",
+                        "Mã hóa đơn / Số điện thoại / Số Serial",
                         txtTim,
-                        "Từ ngày (dd/MM/yyyy)",
-                        tu,
-                        "Đến ngày (dd/MM/yyyy)",
-                        den,
+                        "Từ ngày",
+                        GiaoDien.oNgay(tu),
+                        "Đến ngày",
+                        GiaoDien.oNgay(den),
                         "Trạng thái",
                         tt,
                         "Hình thức thanh toán",
@@ -134,21 +131,30 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
                     }
                 });
         add(
-                GiaoDien.doc(GiaoDien.the("Bộ lọc hóa đơn & Tra cứu Serial", loc, taoDong(btnTim, btnBo))),
+                GiaoDien.doc(GiaoDien.the("Bộ lọc hóa đơn & Tra cứu Serial", loc, taoDong(btnBo))),
                 BorderLayout.NORTH);
         add(
                 GiaoDien.the(
                         "Danh sách hóa đơn",
                         GiaoDien.cuon(table),
-                        taoDong(btnXem, btnIn, btnInBill, btnMo, btnHuy, btnBH)),
+                        taoDong(btnXem, btnInBill, btnMo, btnHuy, btnBH)),
                 BorderLayout.CENTER);
         GiaoDien.trangTri(this);
-        JButton[] nut = {btnTim, btnBo, btnXem, btnIn, btnInBill, btnMo, btnHuy, btnBH};
+        JButton[] nut = {btnBo, btnXem, btnInBill, btnMo, btnHuy, btnBH};
         for (int i = 0; i < nut.length; i++) {
             nut[i].addActionListener(this);
         }
-        txtTim.addActionListener(this);
-        btnMo.setEnabled(pos != null);
+        GiaoDien.ganBoQuet1D(txtTim, false, this::loadDataToTable);
+        GiaoDien.ganLocTuDong(txtTim, 260, this::loadDataToTable);
+        GiaoDien.ganLocTuDong(tu, 320, this::loadDataToTable);
+        GiaoDien.ganLocTuDong(den, 320, this::loadDataToTable);
+        tt.addActionListener(e -> loadDataToTable());
+        ht.addActionListener(e -> loadDataToTable());
+        boolean laQuanLy = tk != null && "ADMIN".equals(tk.getQuyen());
+        btnMo.setEnabled(!laQuanLy && pos != null);
+        btnMo.setVisible(!laQuanLy);
+        btnHuy.setEnabled(true);
+        btnHuy.setVisible(true);
         ganPhimTat();
         loadDataToTable();
     }
@@ -188,10 +194,6 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
     public void loadDataToTable() {
         model.setRowCount(0);
         try {
-            if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
-                ConnectDB.getInstance().connect();
-            }
-
             ds =
                     new HoaDon_BUS()
                             .timKiem(
@@ -237,11 +239,11 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
         List<ChiTietHoaDon> dsChiTiet = new ChiTietHoaDon_BUS().getTheoHoaDon(h.getMaHoaDon());
         DefaultTableModel mdlBH =
                 taoModel(
-                        "Mã SP",
+                        "Mã sản phẩm",
                         "Sản phẩm",
                         "Số Serial / IMEI",
                         "Ngày mua",
-                        "Thời hạn BH",
+                        "Thời hạn bảo hành",
                         "Hạn bảo hành",
                         "Tình trạng bảo hành");
         JTable bangBH = taoBang(mdlBH);
@@ -249,15 +251,16 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
 
         LocalDate homNay = LocalDate.now();
         String ngayMua =
-                h.getNgayLap() == null ? "—" : h.getNgayLap().toLocalDate().format(DINH_DANG_NGAY);
+                h.getNgayThanhToan() == null ? "—" : h.getNgayThanhToan().toLocalDate().format(DINH_DANG_NGAY);
         String tuKhoaTim = txtTim.getText().trim().toLowerCase();
         int dongKhopSerial = -1;
+        List<String[]> daTra = new ChiTietDoiTra_BUS().serialDaTra(h.getMaHoaDon());
 
         for (int i = 0; i < dsChiTiet.size(); i++) {
             ChiTietHoaDon d = dsChiTiet.get(i);
             SanPham sp = d.getSanPham();
             String tenSP =
-                    (d.isLaQuaTang() ? "[Quà tặng KM] " : "") + sp.getTenSanPham();
+                    (d.isLaQuaTang() ? "[Quà tặng khuyến mãi] " : "") + sp.getTenSanPham();
             int soThang = sp.getThoiHanBaoHanh();
             LocalDate hanBH = d.getHanBaoHanhThamKhao();
             String hanTxt = hanBH == null ? "Không áp dụng" : hanBH.format(DINH_DANG_NGAY);
@@ -266,7 +269,7 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
                 tinhTrangTxt = "Không áp dụng bảo hành";
             } else if (!homNay.isAfter(hanBH)) {
                 long conNgay = ChronoUnit.DAYS.between(homNay, hanBH);
-                tinhTrangTxt = "Còn hạn BH (còn " + conNgay + " ngày)";
+                tinhTrangTxt = "Còn hạn bảo hành (còn " + conNgay + " ngày)";
             } else {
                 tinhTrangTxt = "Đã hết hạn bảo hành";
             }
@@ -277,7 +280,7 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
                         new Object[] {
                             sp.getMaSanPham(),
                             tenSP + " (×" + d.getSoLuong() + ")",
-                            sp.isQuanLySerial() ? "(Chưa ghi nhận Serial)" : "Hàng gia dụng (theo HĐ)",
+                            sp.isQuanLySerial() ? "(Chưa ghi nhận Serial)" : "Hàng gia dụng (theo hóa đơn)",
                             ngayMua,
                             soThang + " tháng",
                             hanTxt,
@@ -287,6 +290,7 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
                 for (int sIdx = 0; sIdx < dsSerial.size(); sIdx++) {
                     String soSr = dsSerial.get(sIdx);
                     int viTriDong = mdlBH.getRowCount();
+                    String maPhieuTra = timPhieuTraTheoSerial(daTra, soSr);
                     mdlBH.addRow(
                             new Object[] {
                                 sp.getMaSanPham(),
@@ -295,7 +299,7 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
                                 ngayMua,
                                 soThang + " tháng",
                                 hanTxt,
-                                tinhTrangTxt
+                                maPhieuTra != null ? "Đã trả theo " + maPhieuTra : tinhTrangTxt
                             });
                     if (!tuKhoaTim.isEmpty() && soSr.toLowerCase().contains(tuKhoaTim)) {
                         dongKhopSerial = viTriDong;
@@ -332,16 +336,12 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
                         14,
                         true,
                         PRIMARY);
-        JLabel lblGhiChu =
-                GiaoDien.nhan(
-                        "Danh sách từng máy theo Serial/IMEI và hạn bảo hành tham chiếu từ ngày lập hóa đơn:",
-                        12,
-                        false,
-                        MUTED);
+        lblThongTinHD.setToolTipText(
+                "Danh sách từng máy theo Serial/IMEI và hạn bảo hành tính từ ngày thanh toán hóa đơn");
         JButton btnDong = GiaoDien.nutChinh("Đóng");
         btnDong.addActionListener(ev -> dlg.dispose());
 
-        root.add(GiaoDien.doc(lblThongTinHD, lblGhiChu), BorderLayout.NORTH);
+        root.add(lblThongTinHD, BorderLayout.NORTH);
         root.add(GiaoDien.cuon(bangBH), BorderLayout.CENTER);
         root.add(taoDong(btnDong), BorderLayout.SOUTH);
 
@@ -357,11 +357,24 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
         dlg.setVisible(true);
     }
 
+    private static String timPhieuTraTheoSerial(List<String[]> dsDaTra, String soSerial) {
+        if (dsDaTra == null || soSerial == null) {
+            return null;
+        }
+        for (int i = 0; i < dsDaTra.size(); i++) {
+            String[] dong = dsDaTra.get(i);
+            if (dong.length >= 2 && soSerial.equalsIgnoreCase(dong[0])) {
+                return dong[1];
+            }
+        }
+        return null;
+    }
+
     @Override
     public void actionPerformed(ActionEvent e) {
         Object o = e.getSource();
         try {
-            if (o.equals(btnTim) || o.equals(txtTim)) {
+            if (o.equals(txtTim)) {
                 loadDataToTable();
                 return;
             }
@@ -378,33 +391,8 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
             if (i < 0) throw new IllegalArgumentException("Chọn hóa đơn.");
             i = table.convertRowIndexToModel(i);
             HoaDon h = new HoaDon_BUS().tim(ds.get(i).getMaHoaDon());
-            if (o.equals(btnIn)) {
-                java.io.File file = InHoaDon.xuatFilePDF(h.getMaHoaDon());
-                try {
-                    if (!InHoaDon.moFilePDF(file)) {
-                        JOptionPane.showMessageDialog(
-                                this, "Đã xuất hóa đơn: " + file.getAbsolutePath());
-                    }
-                } catch (Exception | LinkageError loiMo) {
-                    JOptionPane.showMessageDialog(
-                            this,
-                            "Đã xuất hóa đơn: "
-                                    + file.getAbsolutePath()
-                                    + "\nChưa mở được PDF tự động. Bạn có thể mở file đã lưu tại D:\\HoaDonGreenSmart.");
-                }
-            } else if (o.equals(btnInBill)) {
-                List<String> dsMay = InHoaDon.danhSachTenMayIn();
-                String mayChon = dsMay.isEmpty() ? null : dsMay.get(0);
-                Object[] kqIn = InHoaDon.xuatVaInBillNhiet(h.getMaHoaDon(), true, mayChon, 0.0, 0.0, true);
-                java.io.File billPdf = (java.io.File) kqIn[0];
-                boolean daInVatLy = Boolean.TRUE.equals(kqIn[1]);
-                if (!daInVatLy && billPdf != null) {
-                    try {
-                        InHoaDon.moFilePDF(billPdf);
-                    } catch (Exception ignore) {
-                    }
-                }
-                JOptionPane.showMessageDialog(this, String.valueOf(kqIn[2]));
+            if (o.equals(btnInBill)) {
+                InHoaDon.hienHopThoaiXemTruocVaInHoaDon(this, h.getMaHoaDon(), 0.0, 0.0);
             } else if (o.equals(btnBH)) {
                 hienThiHopThoaiTraBaoHanh(h);
             } else if (o.equals(btnHuy)) {
@@ -472,8 +460,8 @@ public class HoaDon_GUI extends JPanel implements ActionListener {
     }
 
     private void ganPhimTat() {
-        GiaoDien.phimTatChuan(this, null, null, btnHuy, btnTim, txtTim);
-        GiaoDien.phimTat(this, "ctrl P", btnIn);
+        GiaoDien.phimTatChuan(this, null, null, btnHuy, btnBo, txtTim);
+        GiaoDien.phimTat(this, "ctrl P", btnInBill);
         GiaoDien.phimTat(this, "ctrl O", btnMo);
     }
 }
