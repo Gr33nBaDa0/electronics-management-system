@@ -2,192 +2,430 @@ package gui;
 
 import connectDB.ConnectDB;
 
-import dao.Dashboard_DAO;
+import bus.ChiTietHoaDon_BUS;
+import bus.Dashboard_BUS;
+import bus.HoaDon_BUS;
+import bus.PhanCongCa_BUS;
 
+import entity.ChiTietHoaDon;
+import entity.HoaDon;
+import entity.PhanCongCa;
+import entity.SanPham;
 import entity.TaiKhoan;
 
-import util.GiaoDien;
-import util.InHoaDon;
+import until.GiaoDien;
+import until.InHoaDon;
 
-import java.awt.*;
-import java.awt.event.*;
-import java.time.*;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
+import javax.swing.JTable;
+import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 
 public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
+    private static final long serialVersionUID = 1L;
+
     private static final Color PRIMARY = GiaoDien.PRIMARY,
+            PRIMARY_DARK = GiaoDien.PRIMARY_DARK,
             MUTED = GiaoDien.MUTED,
-            ERROR = GiaoDien.ERROR;
-    private static final DateTimeFormatter NGAY = DateTimeFormatter.ofPattern("dd/MM"),
+            ERROR = GiaoDien.ERROR,
+            NEN_KET = new Color(0xECFDF3),
+            VIEN_KET = new Color(0x15803D);
+
+    private static final DateTimeFormatter NGAY = DateTimeFormatter.ofPattern("dd/MM/yyyy"),
             GIO = DateTimeFormatter.ofPattern("HH:mm");
+
     private final TaiKhoan tk;
     private final MainFrame main;
-    private final JLabel thu = new JLabel("â€”"),
-            don = new JLabel("â€”"),
-            cho = new JLabel("â€”"),
-            tra = new JLabel("â€”"),
-            lblViec = GiaoDien.nhan("Äang táº£i ca lÃ m viá»‡câ€¦", 18, true, PRIMARY),
-            lblGoiY = GiaoDien.nhan(" ", 12, false, MUTED),
-            lblCapNhat = GiaoDien.nhan(" ", 12, false, MUTED),
-            lblLoi = GiaoDien.nhan(" ", 12, false, ERROR),
-            lblTrong = GiaoDien.nhan(" ", 12, false, MUTED);
-    private final JButton btnTai = GiaoDien.nut("Táº£i láº¡i Â· F5"),
-            btnBatDau = GiaoDien.nutChinh("Xem ca"),
-            btnXuLy = GiaoDien.nut("Tiáº¿p tá»¥c xá»­ lÃ½"),
-            btnXemCa = GiaoDien.nut("Xem ca Ä‘Ã£ chá»n"),
-            btnSP = GiaoDien.nut("Xem sáº£n pháº©m");
-    private final DefaultTableModel
-            model = GiaoDien.model("Loáº¡i viá»‡c", "MÃ£", "Tráº¡ng thÃ¡i", "GiÃ¡ trá»‹ dá»± kiáº¿n"),
-            modelCa = GiaoDien.model("NgÃ y", "Ca", "Giá»", "Tráº¡ng thÃ¡i"),
-            modelSP = GiaoDien.model("MÃ£ SP", "Sáº£n pháº©m", "Tá»“n", "ChÃº Ã½");
+
+    // 1. Bộ chọn thời gian (Ca hiện tại, Hôm nay, 7 ngày qua)
+    private final JComboBox<String> cboKy =
+            new JComboBox<>(new String[] {"Ca hiện tại", "Hôm nay", "7 ngày qua"});
+    private final JButton btnTai = GiaoDien.nut("Tải lại · F5");
+    private final JLabel lblCapNhat = GiaoDien.nhan(" ", 12, false, MUTED),
+            lblLoi = GiaoDien.nhan(" ", 12, false, ERROR);
+
+    // 2. Hàng 5 thẻ KPI (Nổi bật thẻ Tiền mặt trong két ca của nhân viên)
+    private final JLabel lblTienKet = new JLabel("—"),
+            lblMoTaKet = GiaoDien.nhan("Quỹ đầu ca + Thu TM − Hoàn TM", 11, true, PRIMARY_DARK),
+            thu = new JLabel("—"),
+            don = new JLabel("—"),
+            cho = new JLabel("—"),
+            tra = new JLabel("—");
+
+    // 3. Thanh quy trình 4 bước của nhân viên + trạng thái ca trực
+    private final JLabel lblViec = GiaoDien.nhan("Đang tải ca làm việc…", 15, true, PRIMARY),
+            lblGoiY = GiaoDien.nhan(" ", 12, false, MUTED);
+    private final JButton btnBatDau = GiaoDien.nutChinh("Xem ca"),
+            btnBuoc1 = GiaoDien.nut("1. Mở/Kiểm két ca"),
+            btnBuoc2 = GiaoDien.nutChinh("2. Bán hàng POS"),
+            btnBuoc3 = GiaoDien.nut("3. Đơn nháp chờ thu"),
+            btnBuoc4 = GiaoDien.nut("4. Hoàn tiền đổi trả & Kết ca");
+
+    // 4. Bảng công việc chờ + Tab Top SP bán chạy / SP tồn thấp / Lịch cá nhân
+    private final JLabel lblTrong = GiaoDien.nhan(" ", 12, false, MUTED);
+    private final JButton btnXuLy = GiaoDien.nutChinh("Tiếp tục xử lý"),
+            btnDaySangPOS = GiaoDien.nutChinh("+ Đẩy sang POS"),
+            btnXemBanChay = GiaoDien.nut("Tra cứu chi tiết"),
+            btnSP = GiaoDien.nut("Xem sản phẩm"),
+            btnXemCa = GiaoDien.nut("Xem ca đã chọn");
+
+    private final DefaultTableModel model =
+                    GiaoDien.model("Loại việc", "Mã", "Trạng thái", "Giá trị dự kiến"),
+            modelBanChay =
+                    GiaoDien.model("Mã SP", "Sản phẩm", "Đơn giá", "Đã bán", "Tồn"),
+            modelSP = GiaoDien.model("Mã SP", "Sản phẩm", "Tồn", "Chú ý"),
+            modelCa = GiaoDien.model("Ngày", "Ca", "Giờ", "Trạng thái");
+
     private final JTable table = GiaoDien.bang(model),
-            tableCa = GiaoDien.bang(modelCa),
-            tableSP = GiaoDien.bang(modelSP);
-    private List<Object[]> congViec = new ArrayList<>(), lich = new ArrayList<>();
+            tableBanChay = GiaoDien.bang(modelBanChay),
+            tableSP = GiaoDien.bang(modelSP),
+            tableCa = GiaoDien.bang(modelCa);
+
+    private List<Object[]> congViec = new ArrayList<>(),
+            lich = new ArrayList<>(),
+            topBanChay = new ArrayList<>();
     private String caMo;
     private boolean dangMo;
+    private int soTraChoHoan;
 
     public DashboardNhanVien_GUI(TaiKhoan tk, MainFrame main) {
         this.tk = tk;
         this.main = main;
         GiaoDien.boCuc(this);
-        JPanel thongTin = new JPanel(new BorderLayout());
-        thongTin.setOpaque(false);
-        thongTin.add(lblCapNhat, BorderLayout.CENTER);
-        thongTin.add(btnTai, BorderLayout.EAST);
-        JPanel chiSo = new JPanel(new GridLayout(1, 4, 10, 0));
+
+        // Thanh đầu: Bộ chọn thời gian + Cập nhật + Tải lại
+        JPanel traiDau = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        traiDau.setOpaque(false);
+        traiDau.add(GiaoDien.nhan("Kỳ theo dõi:", 13, true, GiaoDien.TEXT));
+        traiDau.add(cboKy);
+        traiDau.add(lblCapNhat);
+
+        JPanel thanhDau = new JPanel(new BorderLayout(8, 0));
+        thanhDau.setOpaque(false);
+        thanhDau.add(traiDau, BorderLayout.CENTER);
+        thanhDau.add(btnTai, BorderLayout.EAST);
+
+        // Thẻ nổi bật Tiền mặt trong két ca + 4 thẻ chỉ số
+        lblTienKet.setFont(GiaoDien.phong(Font.BOLD, 21));
+        lblTienKet.setForeground(VIEN_KET);
+        JPanel theKet = new JPanel(new BorderLayout(0, 4));
+        theKet.setBackground(NEN_KET);
+        theKet.setBorder(
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(VIEN_KET, 2),
+                        new EmptyBorder(8, 12, 8, 12)));
+        theKet.add(
+                GiaoDien.nhan("TIỀN MẶT TRONG KÉT CA CỦA BẠN", 12, true, VIEN_KET),
+                BorderLayout.NORTH);
+        theKet.add(lblTienKet, BorderLayout.CENTER);
+        theKet.add(lblMoTaKet, BorderLayout.SOUTH);
+        theKet.setPreferredSize(new Dimension(180, 98));
+        theKet.setMinimumSize(new Dimension(145, 94));
+
+        JPanel chiSo = new JPanel(new GridLayout(1, 5, 10, 0));
         chiSo.setOpaque(false);
-        chiSo.add(GiaoDien.soLieu("Tiá»n thu hÃ´m nay", thu, "Giao dá»‹ch cá»§a báº¡n theo ngÃ y ca"));
-        chiSo.add(GiaoDien.soLieu("HÃ³a Ä‘Æ¡n Ä‘Ã£ thanh toÃ¡n", don, "Trong ngÃ y ca hÃ´m nay"));
-        chiSo.add(GiaoDien.soLieu("ÄÆ¡n chÆ°a thanh toÃ¡n", cho, "ÄÆ¡n do báº¡n láº­p, cÃ²n Ä‘ang xá»­ lÃ½"));
-        chiSo.add(GiaoDien.soLieu("Äá»•i tráº£ chá» hoÃ n", tra, "Phiáº¿u cá»§a báº¡n Ä‘Ã£ Ä‘Æ°á»£c duyá»‡t"));
-        JPanel viec = new JPanel(new BorderLayout(12, 0));
-        viec.setOpaque(false);
-        viec.add(GiaoDien.doc(lblViec, lblGoiY), BorderLayout.CENTER);
-        viec.add(btnBatDau, BorderLayout.EAST);
-        JPanel uuTien = GiaoDien.the("VIá»†C Äáº¦U TIÃŠN", viec, null);
-        uuTien.setBackground(GiaoDien.PRIMARY_SOFT);
-        JPanel dau = GiaoDien.doc(thongTin, chiSo, uuTien, lblLoi);
+        chiSo.add(theKet);
+        chiSo.add(GiaoDien.soLieu("Doanh thu kỳ chọn", thu, "Thu bán hàng của bạn (TM + QR)"));
+        chiSo.add(GiaoDien.soLieu("Hóa đơn đã thu", don, "Đơn đã thanh toán theo kỳ"));
+        chiSo.add(GiaoDien.soLieu("Đơn nháp chờ thu", cho, "Đơn chưa thanh toán do bạn lập"));
+        chiSo.add(GiaoDien.soLieu("Đổi trả chờ hoàn", tra, "Phiếu đã duyệt hoặc chờ bạn đối soát chi"));
+
+        // Thanh quy trình 4 bước của nhân viên
+        JPanel dongCaVaViec = new JPanel(new BorderLayout(10, 0));
+        dongCaVaViec.setOpaque(false);
+        dongCaVaViec.add(GiaoDien.doc(lblViec, lblGoiY), BorderLayout.CENTER);
+        dongCaVaViec.add(btnBatDau, BorderLayout.EAST);
+
+        JPanel thanhQuyTrinh =
+                GiaoDien.dong(
+                        GiaoDien.nhan("Quy trình trực ca:", 12, true, PRIMARY_DARK),
+                        btnBuoc1,
+                        GiaoDien.nhan("→", 13, true, MUTED),
+                        btnBuoc2,
+                        GiaoDien.nhan("→", 13, true, MUTED),
+                        btnBuoc3,
+                        GiaoDien.nhan("→", 13, true, MUTED),
+                        btnBuoc4);
+
+        JPanel theQuyTrinh = GiaoDien.the(null, dongCaVaViec, thanhQuyTrinh);
+        theQuyTrinh.setBackground(GiaoDien.PRIMARY_SOFT);
+
+        JPanel dau = GiaoDien.doc(thanhDau, chiSo, theQuyTrinh);
         add(dau, BorderLayout.NORTH);
-        JPanel danhSach =
+
+        // Vùng trung tâm: Công việc đang chờ + Tabs (Top SP bán chạy, Tồn thấp, Lịch 7 ngày)
+        JPanel danhSachViec =
                 GiaoDien.the(
-                        "CÃ´ng viá»‡c Ä‘ang chá»",
+                        "Công việc đang chờ của bạn",
                         GiaoDien.cuon(table),
-                        GiaoDien.doc(lblTrong, GiaoDien.dong(btnXuLy)));
+                        GiaoDien.dong(lblTrong, btnXuLy, lblLoi));
+
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab(
-                "Lá»‹ch cÃ¡ nhÃ¢n Â· 7 ngÃ y",
-                GiaoDien.the(null, GiaoDien.cuon(tableCa), GiaoDien.dong(btnXemCa)));
+                "Bán chạy của tôi trong kỳ",
+                GiaoDien.the(
+                        null,
+                        GiaoDien.cuon(tableBanChay),
+                        GiaoDien.dong(btnDaySangPOS, btnXemBanChay)));
         tabs.addTab(
-                "Sáº£n pháº©m tá»“n tháº¥p",
+                "Sản phẩm tồn thấp",
                 GiaoDien.the(null, GiaoDien.cuon(tableSP), GiaoDien.dong(btnSP)));
-        danhSach.setMinimumSize(new Dimension(380, 180));
-        tabs.setMinimumSize(new Dimension(320, 180));
-        add(GiaoDien.tach(JSplitPane.HORIZONTAL_SPLIT, danhSach, tabs, .55), BorderLayout.CENTER);
-        for (JButton b : new JButton[] {btnTai, btnBatDau, btnXuLy, btnXemCa, btnSP})
-            b.addActionListener(this);
+        tabs.addTab(
+                "Lịch cá nhân · 7 ngày",
+                GiaoDien.the(null, GiaoDien.cuon(tableCa), GiaoDien.dong(btnXemCa)));
+
+        danhSachViec.setMinimumSize(new Dimension(380, 180));
+        tabs.setMinimumSize(new Dimension(380, 180));
+        add(
+                GiaoDien.tach(JSplitPane.HORIZONTAL_SPLIT, danhSachViec, tabs, 0.50),
+                BorderLayout.CENTER);
+
+        JButton[] tatCaNut = {
+            btnTai,
+            btnBatDau,
+            btnBuoc1,
+            btnBuoc2,
+            btnBuoc3,
+            btnBuoc4,
+            btnXuLy,
+            btnDaySangPOS,
+            btnXemBanChay,
+            btnSP,
+            btnXemCa
+        };
+        for (int i = 0; i < tatCaNut.length; i++) {
+            tatCaNut[i].addActionListener(this);
+        }
+        cboKy.addActionListener(this);
         GiaoDien.phimTat(this, "F5", btnTai);
         GiaoDien.trangTri(this);
+        cboKy.setSelectedIndex(1); // Mặc định Hôm nay, người dùng đổi Ca hiện tại / 7 ngày qua tức thì
         taiDuLieu();
+    }
+
+    private double[] tinhDoanhThuCaDangMo(String maPhanCong) throws Exception {
+        if (maPhanCong == null || maPhanCong.trim().isEmpty()) {
+            return new double[] {0.0, 0.0};
+        }
+        HoaDon_BUS hdBus = new HoaDon_BUS();
+        ChiTietHoaDon_BUS ctBus = new ChiTietHoaDon_BUS();
+        List<HoaDon> dsHD =
+                hdBus.timKiem(
+                        "",
+                        LocalDate.now().minusDays(7),
+                        LocalDate.now().plusDays(1),
+                        "Đã thanh toán",
+                        "");
+        double tongThuCa = 0.0;
+        int soDonCa = 0;
+        for (int i = 0; i < dsHD.size(); i++) {
+            HoaDon h = dsHD.get(i);
+            if (h.getPhanCongCa() != null
+                    && maPhanCong.equals(h.getPhanCongCa().getMaPhanCong())) {
+                List<ChiTietHoaDon> ct = ctBus.getTheoHoaDon(h.getMaHoaDon());
+                tongThuCa = HoaDon.lamTronTien(tongThuCa + h.getTongThanhToan(ct));
+                soDonCa++;
+            }
+        }
+        return new double[] {tongThuCa, (double) soDonCa};
     }
 
     public void taiDuLieu() {
         try {
-            if (ConnectDB.con == null || ConnectDB.con.isClosed())
+            if (ConnectDB.con == null || ConnectDB.con.isClosed()) {
                 ConnectDB.getInstance().connect();
-            Dashboard_DAO dao = new Dashboard_DAO();
-            Object[] a = dao.tongHopNgay(tk, LocalDate.now(), true);
-            List<Object[]> viec = dao.congViecCuaToi(tk),
-                    ca = dao.lichCuaToi(tk),
-                    sp = dao.sanPhamCanXem(tk);
-            thu.setText(InHoaDon.tien(((Number) a[0]).doubleValue()) + " Ä‘");
-            don.setText(a[2].toString());
-            cho.setText(a[3].toString());
-            tra.setText(a[6].toString());
+            }
+            String maNV = tk.getNhanVien().getMaNhanVien();
+            Dashboard_BUS bus = new Dashboard_BUS();
+            PhanCongCa phanCongDangMo = new PhanCongCa_BUS().timCaDangMoCuaNhanVien(maNV);
+
+            // 1. Tính tiền mặt thực trong két ca của nhân viên (không cộng QR)
+            double[] ket = bus.tinhTienKetHienTai(maNV);
+            if (ket[4] <= 0) {
+                lblTienKet.setText("Chưa mở ca");
+                lblMoTaKet.setText("Mở ca trực và kiểm đếm quỹ đầu ca để bắt đầu thu tiền mặt");
+            } else {
+                lblTienKet.setText(InHoaDon.tien(ket[3]) + " đ");
+                lblMoTaKet.setText(
+                        "Đầu ca "
+                                + InHoaDon.tien(ket[0])
+                                + " + Thu TM "
+                                + InHoaDon.tien(ket[1])
+                                + " − Hoàn "
+                                + InHoaDon.tien(ket[2]));
+            }
+
+            // 2. Chỉ số theo Bộ chọn thời gian (Ca hiện tại / Hôm nay / 7 ngày qua)
+            int luaChonKy = cboKy.getSelectedIndex();
+            LocalDate homNay = LocalDate.now();
+            Object[] tongHop;
+            if (luaChonKy == 2) {
+                tongHop = bus.tongHopTheoKy(tk, homNay.minusDays(6), homNay, true);
+                thu.setText(InHoaDon.tien(((Number) tongHop[0]).doubleValue()) + " đ");
+                don.setText(tongHop[2].toString());
+            } else if (luaChonKy == 0) {
+                tongHop = bus.tongHopNgay(tk, homNay, true);
+                double[] thuCa =
+                        tinhDoanhThuCaDangMo(
+                                phanCongDangMo == null ? null : phanCongDangMo.getMaPhanCong());
+                thu.setText(InHoaDon.tien(thuCa[0]) + " đ");
+                don.setText(String.valueOf((int) thuCa[1]));
+            } else {
+                tongHop = bus.tongHopNgay(tk, homNay, true);
+                thu.setText(InHoaDon.tien(((Number) tongHop[0]).doubleValue()) + " đ");
+                don.setText(tongHop[2].toString());
+            }
+
+            int soDonNhap = ((Number) tongHop[3]).intValue();
+            soTraChoHoan = ((Number) tongHop[6]).intValue();
+            cho.setText(String.valueOf(soDonNhap));
+            tra.setText(String.valueOf(soTraChoHoan));
+
+            btnBuoc3.setText("3. Đơn nháp chờ thu (" + soDonNhap + ")");
+            btnBuoc4.setText("4. Hoàn đổi trả (" + soTraChoHoan + ") & Kết ca");
+
+            // 3. Bảng công việc + Top SP bán chạy + Tồn thấp + Lịch 7 ngày
+            List<Object[]> viec = bus.congViecCuaToi(tk);
+            List<Object[]> ca = bus.lichCuaToi(tk);
+            List<Object[]> sp = bus.sanPhamCanXem(tk);
+            topBanChay = luaChonKy == 0 && phanCongDangMo == null ? java.util.Collections.emptyList()
+                    : new HoaDon_BUS().topSanPhamBanChay(10, luaChonKy == 2 ? homNay.minusDays(6) : homNay,
+                            homNay, tk.getNhanVien().getMaNhanVien(),
+                            luaChonKy == 0 ? phanCongDangMo.getMaPhanCong() : null);
+
             congViec = viec;
             lich = ca;
             model.setRowCount(0);
-            modelCa.setRowCount(0);
+            modelBanChay.setRowCount(0);
             modelSP.setRowCount(0);
-            for (Object[] r : viec)
+            modelCa.setRowCount(0);
+
+            for (int i = 0; i < viec.size(); i++) {
+                Object[] r = viec.get(i);
                 model.addRow(
-                        new Object[] {r[0], r[1], r[3], InHoaDon.tien(((Number) r[4]).doubleValue()) + " Ä‘"});
-            for (Object[] r : ca)
+                        new Object[] {
+                            r[0],
+                            r[1],
+                            r[3],
+                            InHoaDon.tien(((Number) r[4]).doubleValue()) + " đ"
+                        });
+            }
+            for (int i = 0; i < topBanChay.size(); i++) {
+                Object[] r = topBanChay.get(i);
+                SanPham s = (SanPham) r[0];
+                int slDaBan = ((Number) r[1]).intValue();
+                modelBanChay.addRow(
+                        new Object[] {
+                            s.getMaSanPham(),
+                            s.getTenSanPham(),
+                            InHoaDon.tien(s.getDonGiaBan()) + " đ",
+                            slDaBan,
+                            s.getSoLuongTon()
+                        });
+            }
+            for (int i = 0; i < sp.size(); i++) {
+                modelSP.addRow(sp.get(i));
+            }
+            for (int i = 0; i < ca.size(); i++) {
+                Object[] r = ca.get(i);
                 modelCa.addRow(
                         new Object[] {
                             ((LocalDate) r[1]).format(NGAY),
                             r[2],
-                            ((LocalTime) r[3]).format(GIO) + "â€“" + ((LocalTime) r[4]).format(GIO),
+                            ((LocalTime) r[3]).format(GIO) + "–" + ((LocalTime) r[4]).format(GIO),
                             r[5]
                         });
-            for (Object[] r : sp) modelSP.addRow(r);
-            table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-            int[] rong = {80, 174, 145, 130};
-            for (int i = 0; i < rong.length; i++) {
-                table.getColumnModel().getColumn(i).setMinWidth(rong[i]);
-                table.getColumnModel().getColumn(i).setPreferredWidth(rong[i]);
             }
+
             lblTrong.setText(
                     viec.isEmpty()
-                            ? "KhÃ´ng cÃ³ Ä‘Æ¡n nhÃ¡p hoáº·c phiáº¿u cá»§a báº¡n Ä‘ang chá» hoÃ n."
-                            : viec.size() + " cÃ´ng viá»‡c cáº§n kiá»ƒm tra.");
-            Object[] mo = null, choMo = null;
+                            ? "Không có đơn nháp hoặc phiếu chờ hoàn."
+                            : viec.size() + " việc cần xử lý.");
+
+            Object[] mo = null;
+            Object[] choMo = null;
             boolean coCa = false;
-            for (Object[] r : ca)
+            for (int i = 0; i < ca.size(); i++) {
+                Object[] r = ca.get(i);
                 if (LocalDate.now().equals(r[1])) {
                     coCa = true;
-                    if ("Äang má»Ÿ".equals(r[5])) mo = r;
-                    if (choMo == null && "ChÆ°a má»Ÿ".equals(r[5])) choMo = r;
+                    if ("Đang mở".equals(r[5])) mo = r;
+                    if (choMo == null && "Chưa mở".equals(r[5])) choMo = r;
                 }
-            dangMo = mo != null;
+            }
+            dangMo = (mo != null || phanCongDangMo != null);
             caMo = choMo == null ? null : choMo[0].toString();
+
             if (mo != null) {
                 lblViec.setText(
-                        "Báº¡n Ä‘ang lÃ m "
+                        "Đang trực: "
                                 + mo[2]
-                                + " Â· "
+                                + " · "
                                 + ((LocalTime) mo[3]).format(GIO)
-                                + "â€“"
+                                + "–"
                                 + ((LocalTime) mo[4]).format(GIO));
                 lblGoiY.setText(
-                        "Quá»¹ Ä‘áº§u ca: "
+                        "Quỹ đầu ca: "
                                 + InHoaDon.tien(((Number) mo[6]).doubleValue())
-                                + " Ä‘. CÃ³ thá»ƒ báº¯t Ä‘áº§u bÃ¡n hÃ ng.");
-                btnBatDau.setText("BÃ¡n hÃ ng");
-            } else if (choMo != null) {
-                lblViec.setText("Má»Ÿ " + choMo[2] + " Ä‘á»ƒ báº¯t Ä‘áº§u lÃ m viá»‡c");
+                                + " đ · Sẵn sàng bán hàng tại quầy POS.");
+                btnBatDau.setText("Vào Bán hàng POS");
+            } else if (phanCongDangMo != null) {
+                lblViec.setText("Đang trực ca: " + phanCongDangMo.getMaPhanCong());
                 lblGoiY.setText(
-                        "ÄÃ£ Ä‘Æ°á»£c phÃ¢n cÃ´ng hÃ´m nay Â· "
+                        "Quỹ đầu ca: "
+                                + InHoaDon.tien(phanCongDangMo.getTienQuyDauCa())
+                                + " đ · Sẵn sàng bán hàng tại quầy POS.");
+                btnBatDau.setText("Vào Bán hàng POS");
+            } else if (choMo != null) {
+                lblViec.setText("Mở " + choMo[2] + " để bắt đầu làm việc");
+                lblGoiY.setText(
+                        "Đã phân công hôm nay · "
                                 + ((LocalTime) choMo[3]).format(GIO)
-                                + "â€“"
+                                + "–"
                                 + ((LocalTime) choMo[4]).format(GIO));
-                btnBatDau.setText("Má»Ÿ ca");
+                btnBatDau.setText("Mở ca ngay");
             } else {
                 lblViec.setText(
                         coCa
-                                ? "CÃ¡c ca hÃ´m nay cá»§a báº¡n Ä‘Ã£ káº¿t thÃºc"
-                                : "Báº¡n chÆ°a Ä‘Æ°á»£c phÃ¢n cÃ´ng ca hÃ´m nay");
+                                ? "Các ca hôm nay của bạn đã kết thúc"
+                                : "Bạn chưa được phân công ca hôm nay");
                 lblGoiY.setText(
                         coCa
-                                ? "Kiá»ƒm tra lá»‹ch sáº¯p tá»›i vÃ  cÃ¡c cÃ´ng viá»‡c cÃ²n chá»."
-                                : "LiÃªn há»‡ quáº£n lÃ½ Ä‘á»ƒ Ä‘Æ°á»£c phÃ¢n cÃ´ng trÆ°á»›c khi bÃ¡n hÃ ng.");
-                btnBatDau.setText("Xem lá»‹ch ca");
+                                ? "Kiểm tra lịch sắp tới và các công việc còn chờ."
+                                : "Liên hệ quản lý để được phân công trước khi bán hàng.");
+                btnBatDau.setText("Xem ca trực");
             }
-            btnBatDau.setPreferredSize(new Dimension(150, 38));
+
             lblCapNhat.setText(
-                    "HÃ´m nay "
+                    "Cập nhật "
                             + LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-                            + " Â· Cáº­p nháº­t "
+                            + " · "
                             + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
             lblLoi.setText(" ");
         } catch (Exception e) {
             e.printStackTrace();
-            lblLoi.setText("ChÆ°a táº£i Ä‘Æ°á»£c dá»¯ liá»‡u. Nháº¥n Táº£i láº¡i Ä‘á»ƒ thá»­ tiáº¿p.");
+            lblLoi.setText("Chưa tải được dữ liệu. Nhấn Tải lại để thử tiếp.");
             lblLoi.setToolTipText(e.getMessage());
         }
     }
@@ -196,31 +434,56 @@ public class DashboardNhanVien_GUI extends JPanel implements ActionListener {
     public void actionPerformed(ActionEvent e) {
         Object o = e.getSource();
         try {
-            if (o == btnTai) taiDuLieu();
-            else if (o == btnBatDau) {
-                if (dangMo) main.moMan("BÃ¡n hÃ ng POS");
-                else if (caMo != null) main.moCongViec("Má»Ÿ ca", caMo);
-                else main.moMan("Ca lÃ m viá»‡c");
+            if (o == btnTai || o == cboKy) {
+                taiDuLieu();
+            } else if (o == btnBatDau) {
+                if (dangMo) main.moMan("Bán hàng POS");
+                else if (caMo != null) main.moCongViec("Mở ca", caMo);
+                else main.moMan("Ca hiện tại");
+            } else if (o == btnBuoc1) {
+                main.moMan("Ca hiện tại");
+            } else if (o == btnBuoc2) {
+                main.moMan("Bán hàng POS");
+            } else if (o == btnBuoc3) {
+                main.moMan("Hóa đơn");
+            } else if (o == btnBuoc4) {
+                if (soTraChoHoan > 0) {
+                    main.moMan("Đổi trả");
+                } else {
+                    main.moMan("Ca hiện tại");
+                }
             } else if (o == btnXuLy) {
                 int i = table.getSelectedRow();
-                if (i < 0) throw new IllegalArgumentException("Chá»n má»™t cÃ´ng viá»‡c trong báº£ng.");
+                if (i < 0) throw new IllegalArgumentException("Chọn một công việc trong bảng.");
                 Object[] r = congViec.get(table.convertRowIndexToModel(i));
                 main.moCongViec(r[0].toString(), r[1].toString());
-            } else if (o == btnXemCa) {
-                int i = tableCa.getSelectedRow();
-                if (i < 0) throw new IllegalArgumentException("Chá»n ca trong lá»‹ch.");
-                main.moCongViec(
-                        "Ca lÃ m viá»‡c", lich.get(tableCa.convertRowIndexToModel(i))[0].toString());
+            } else if (o == btnDaySangPOS) {
+                int i = tableBanChay.getSelectedRow();
+                if (i < 0) throw new IllegalArgumentException("Chọn sản phẩm bán chạy cần đẩy sang POS.");
+                Object[] r = topBanChay.get(tableBanChay.convertRowIndexToModel(i));
+                SanPham sp = (SanPham) r[0];
+                main.daySanPhamSangPOS(sp, null);
+            } else if (o == btnXemBanChay) {
+                int i = tableBanChay.getSelectedRow();
+                if (i < 0) throw new IllegalArgumentException("Chọn sản phẩm bán chạy cần tra cứu.");
+                Object[] r = topBanChay.get(tableBanChay.convertRowIndexToModel(i));
+                SanPham sp = (SanPham) r[0];
+                main.moCongViec("Sản phẩm", sp.getMaSanPham());
             } else if (o == btnSP) {
                 int i = tableSP.getSelectedRow();
-                if (i < 0) throw new IllegalArgumentException("Chá»n sáº£n pháº©m cáº§n xem.");
+                if (i < 0) throw new IllegalArgumentException("Chọn sản phẩm tồn thấp cần xem.");
                 main.moCongViec(
-                        "Sáº£n pháº©m",
+                        "Sản phẩm",
                         modelSP.getValueAt(tableSP.convertRowIndexToModel(i), 0).toString());
+            } else if (o == btnXemCa) {
+                int i = tableCa.getSelectedRow();
+                if (i < 0) throw new IllegalArgumentException("Chọn ca trong lịch.");
+                main.moCongViec(
+                        "Ca làm việc", lich.get(tableCa.convertRowIndexToModel(i))[0].toString());
             }
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(
-                    this, ex.getMessage(), "ThÃ´ng bÃ¡o", JOptionPane.WARNING_MESSAGE);
+                    this, ex.getMessage(), "Thông báo", JOptionPane.WARNING_MESSAGE);
         }
     }
 }
