@@ -19,6 +19,18 @@ public class ChiTietDoiTra_DAO {
 
     private static Connection layKetNoi() throws SQLException {
         Connection con = ConnectDB.getConnection();
+        boolean hopLe = false;
+        if (con != null) {
+            try {
+                hopLe = !con.isClosed() && con.isValid(2);
+            } catch (SQLException | AbstractMethodError ignore) {
+                hopLe = false;
+            }
+        }
+        if (!hopLe) {
+            ConnectDB.dongKetNoi();
+            con = ConnectDB.getConnection();
+        }
         if (con == null || con.isClosed()) {
             throw new SQLException(
                     "Chưa kết nối được SQL Server. Vui lòng kiểm tra dịch vụ cơ sở dữ liệu.");
@@ -36,8 +48,9 @@ public class ChiTietDoiTra_DAO {
     List<ChiTietDoiTra> getTheoPhieu(Connection con, String ma) throws SQLException {
         List<ChiTietDoiTra> ds = new ArrayList<>();
         String sql =
-                "SELECT d.*, s.TenSanPham, s.MaVach, s.QuanLySerial "
+                "SELECT d.*, g.GiaVonLucBan, s.TenSanPham, s.MaVach, s.QuanLySerial "
                         + "FROM dbo.ChiTietDoiTra d "
+                        + "JOIN dbo.ChiTietHoaDon g ON g.MaHoaDon=d.MaHoaDon AND g.MaSanPham=d.MaSanPham AND g.LaQuaTang=d.LaQuaTang "
                         + "LEFT JOIN dbo.SanPham s ON s.MaSanPham = d.MaSanPham "
                         + "WHERE d.MaPhieuDoiTra=? "
                         + "ORDER BY d.LaQuaTang ASC, d.MaSanPham ASC, d.LoaiTinhTrang ASC";
@@ -56,6 +69,7 @@ public class ChiTietDoiTra_DAO {
                     g.setHoaDon(new HoaDon(r.getString("MaHoaDon")));
                     g.setSanPham(sp);
                     g.setLaQuaTang(quaTang);
+                    g.setGiaVonLucBan(r.getDouble("GiaVonLucBan"));
                     d.setChiTietHoaDon(g);
                     d.setLaQuaTang(quaTang);
                     d.setSoLuongTra(r.getInt("SoLuongTra"));
@@ -67,6 +81,43 @@ public class ChiTietDoiTra_DAO {
             }
         }
         return ds;
+    }
+
+    /** Mỗi phần tử {soSerial, maPhieuDoiTra}. */
+    public List<String[]> serialDaTra(String maHD) throws SQLException {
+        List<String[]> danhSach = new ArrayList<>();
+        if (maHD == null || maHD.trim().isEmpty()) {
+            return danhSach;
+        }
+        String sql = "SELECT d.MaPhieuDoiTra,d.DanhSachSerialTra FROM dbo.ChiTietDoiTra d"
+                + " JOIN dbo.PhieuDoiTra p ON p.MaPhieuDoiTra=d.MaPhieuDoiTra"
+                + " WHERE p.MaHoaDonGoc=? AND p.TrangThai=N'Hoàn tất'";
+        try (PreparedStatement stmt = layKetNoi().prepareStatement(sql)) {
+            stmt.setString(1, maHD.trim());
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    String maPhieu = rs.getString(1);
+                    ChiTietDoiTra dong = new ChiTietDoiTra();
+                    dong.setDanhSachSerialTra(rs.getString(2));
+                    List<String> dsSerial = dong.tachDanhSachSerialTra();
+                    for (int i = 0; i < dsSerial.size(); i++) {
+                        String serial = dsSerial.get(i);
+                        boolean daCo = false;
+                        for (int j = 0; j < danhSach.size(); j++) {
+                            if (serial.equalsIgnoreCase(danhSach.get(j)[0])) {
+                                danhSach.get(j)[1] = maPhieu;
+                                daCo = true;
+                                break;
+                            }
+                        }
+                        if (!daCo) {
+                            danhSach.add(new String[] {serial, maPhieu});
+                        }
+                    }
+                }
+            }
+        }
+        return danhSach;
     }
 
     /** Mỗi phần tử: {mã sản phẩm, tiền hoàn tính lại, laQuaTang, loaiTinhTrang}. */

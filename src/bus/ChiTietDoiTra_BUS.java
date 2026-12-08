@@ -11,6 +11,13 @@ import java.util.List;
 public class ChiTietDoiTra_BUS {
     private final ChiTietDoiTra_DAO dao = new ChiTietDoiTra_DAO();
 
+    public List<String[]> serialDaTra(String maHD) throws SQLException {
+        if (maHD == null || maHD.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+        return dao.serialDaTra(maHD.trim());
+    }
+
     public List<ChiTietDoiTra> getTheoPhieu(String ma) throws SQLException {
         if (ma == null || ma.trim().isEmpty()) {
             return new ArrayList<>();

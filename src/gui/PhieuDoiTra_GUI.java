@@ -67,7 +67,10 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
     private final JTabbedPane tabs = new JTabbedPane();
     private List<PhieuDoiTra> ds = new ArrayList<>();
     private List<Object[]> diemTinhLai = new ArrayList<>();
+    private final List<PhieuDoiTra> ketQuaLoc = new ArrayList<>();
     private final List<PhieuDoiTra> hienThi = new ArrayList<>();
+    private final GiaoDien.ThanhPhanTrang phanTrang =
+            new GiaoDien.ThanhPhanTrang(this::hienThiTrangHienTai);
     private final List<ChiTietDoiTra> dong = new ArrayList<>();
     private final List<JCheckBox> dsCheckSerial = new ArrayList<>();
 
@@ -89,7 +92,7 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
                             });
     private final JSpinner sl = new JSpinner(new SpinnerNumberModel(1, 1, 100000, 1));
 
-    private final JButton btnTai = taoNut("Tìm / lọc"),
+    private final JButton btnTai = taoNut("Làm mới"),
             btnMoi = GiaoDien.nutChinh("Phiếu mới"),
             btnSua,
             btnXoa = taoNut("Xóa phiếu"),
@@ -100,16 +103,16 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
             btnHoan = GiaoDien.nutChinh("Hoàn tất trả hàng"),
             btnHoanCT = GiaoDien.nutChinh("Hoàn tất trả hàng"),
             btnTaiHD = GiaoDien.nutChinh("Lấy sản phẩm"),
-            btnChonDuSerial = taoNut("Chọn theo SL"),
+            btnChonDuSerial = taoNut("Chọn theo số lượng"),
             btnBoChonSerial = taoNut("Bỏ chọn Serial"),
             btnThem = GiaoDien.nutChinh("Thêm dòng trả"),
-            btnThemQuaTang = GiaoDien.nutVang("+ Thu hồi quà tặng KM"),
+            btnThemQuaTang = GiaoDien.nutVang("Thu hồi quà tặng khuyến mãi"),
             btnBo = taoNut("Bỏ dòng"),
             btnXemSerialDong = taoNut("Xem Serial dòng chọn"),
             btnLuu = GiaoDien.nutChinh("Lưu chờ duyệt");
 
     private final JLabel lblMa = new JLabel("Phiếu mới"),
-            lblThongTinHD = GiaoDien.nhan("Nhập mã hóa đơn đã thanh toán rồi bấm Lấy sản phẩm.", 12, false, MUTED),
+            lblThongTinHD = GiaoDien.nhan(" ", 12, false, MUTED),
             lblHuongDanSerial = GiaoDien.nhan("Sản phẩm không quản lý Serial.", 12, true, PRIMARY),
             lblTongHoanDuKien = GiaoDien.nhan("Tổng hoàn dự kiến: 0 đ", 13, true, PRIMARY);
 
@@ -130,10 +133,10 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
                             "Lý do"),
             modelCT =
                     taoModel(
-                            "Mã SP",
+                            "Mã sản phẩm",
                             "Tên sản phẩm",
                             "Loại dòng",
-                            "SL trả",
+                            "Số lượng trả",
                             "Loại tình trạng",
                             "Mô tả tình trạng",
                             "Serial trả",
@@ -156,14 +159,14 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
                 GiaoDien.doc(
                         GiaoDien.form(
                                 4,
-                                "Phiếu / HĐ / SĐT / NV",
+                                "Phiếu / Hóa đơn / Số điện thoại / Nhân viên",
                                 txtTim,
                                 "Trạng thái",
                                 loc,
-                                "Từ ngày (dd/MM/yyyy)",
-                                tu,
-                                "Đến ngày (dd/MM/yyyy)",
-                                den),
+                                "Từ ngày",
+                                GiaoDien.oNgay(tu, false, false, () -> locBangTaiCho(true, true)),
+                                "Đến ngày",
+                                GiaoDien.oNgay(den, false, false, () -> locBangTaiCho(true, true))),
                         taoDong(btnTai)),
                 BorderLayout.NORTH);
         danhSach.add(GiaoDien.cuon(table), BorderLayout.CENTER);
@@ -174,11 +177,13 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
             btnMoi.setEnabled(false);
             btnXoa.setVisible(false);
             btnXoa.setEnabled(false);
-            btnHoan.setVisible(false);
+            btnHoan.setText("Đối soát khoản chi");
             btnHoan.setEnabled(false);
-            btnHoanCT.setVisible(false);
+            btnHoan.setVisible(false);
+            btnHoanCT.setText("Đối soát khoản chi");
             btnHoanCT.setEnabled(false);
-            thanhNutDanhSach = taoDong(btnSua, btnDuyet, btnTuChoi);
+            btnHoanCT.setVisible(false);
+            thanhNutDanhSach = taoDong(btnSua, btnDuyet, btnTuChoi, btnHoan);
         } else {
             btnDuyet.setVisible(false);
             btnDuyet.setEnabled(false);
@@ -190,7 +195,11 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
             btnTuChoiCT.setEnabled(false);
             thanhNutDanhSach = taoDong(btnMoi, btnSua, btnXoa, btnHoan);
         }
-        JPanel tren = GiaoDien.the(null, danhSach, thanhNutDanhSach);
+        JPanel chanDanhSach = new JPanel(new BorderLayout(8, 0));
+        chanDanhSach.setOpaque(false);
+        chanDanhSach.add(thanhNutDanhSach, BorderLayout.WEST);
+        chanDanhSach.add(phanTrang, BorderLayout.EAST);
+        JPanel tren = GiaoDien.the(null, danhSach, chanDanhSach);
 
         // ===== Tab 2: Chi tiết phiếu đổi trả =====
         JPanel hoaDonGoc = new JPanel(new BorderLayout(8, 0));
@@ -206,7 +215,7 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
         nhapDong.add(dongGoc, BorderLayout.CENTER);
         nhapDong.add(
                 taoDong(
-                        new JLabel("SL:"),
+                        new JLabel("Số lượng:"),
                         sl,
                         new JLabel("Tình trạng:"),
                         loaiTinhTrang,
@@ -256,28 +265,32 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
         chiTiet.add(dauChiTiet, BorderLayout.NORTH);
         chiTiet.add(GiaoDien.cuon(tableCT), BorderLayout.CENTER);
 
+        hd.setToolTipText("Nhập mã hóa đơn đã thanh toán rồi bấm Lấy sản phẩm");
+        btnTaiHD.setToolTipText("Tải danh sách sản phẩm thuộc hóa đơn gốc đã thanh toán");
+        btnThemQuaTang.setToolTipText(
+                "Thêm dòng thu hồi quà tặng khuyến mãi MUA_TANG vào phiếu trả");
+        loaiTinhTrang.setToolTipText(
+                "Nguyên vẹn: cộng lại tồn bán & trả Serial về Trong kho · Lỗi: đưa Serial sang Lỗi đổi trả");
+        btnLuu.setToolTipText(
+                "Lưu phiếu chờ duyệt (Nguyên vẹn: cộng tồn & trả Serial về kho · Lỗi: chuyển Serial sang Lỗi đổi trả)");
+        btnDuyetCT.setToolTipText(
+                "Quản lý kiểm tra kỹ Serial & tình trạng hàng trước khi duyệt phiếu");
+        btnTuChoiCT.setToolTipText(
+                "Quản lý kiểm tra kỹ Serial & tình trạng hàng trước khi từ chối phiếu");
+
         JPanel thanhNutChiTiet =
                 laAdmin
                         ? taoDong(
                                 btnXemSerialDong,
                                 btnDuyetCT,
                                 btnTuChoiCT,
-                                lblTongHoanDuKien,
-                                GiaoDien.nhan(
-                                        "Quản lý kiểm tra kỹ Serial & tình trạng hàng trước khi Duyệt / Từ chối.",
-                                        12,
-                                        false,
-                                        MUTED))
+                                btnHoanCT,
+                                lblTongHoanDuKien)
                         : taoDong(
                                 btnLuu,
                                 btnHoanCT,
                                 btnXemSerialDong,
-                                lblTongHoanDuKien,
-                                GiaoDien.nhan(
-                                        "Nguyên vẹn: cộng lại tồn bán & trả Serial về Trong kho · Lỗi: đưa Serial sang Lỗi đổi trả.",
-                                        12,
-                                        false,
-                                        MUTED));
+                                lblTongHoanDuKien);
         JPanel duoi = GiaoDien.the("Nội dung phiếu đổi trả & Serial", chiTiet, thanhNutChiTiet);
 
         tabs.addTab("Danh sách phiếu", tren);
@@ -311,7 +324,6 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
         for (int i = 0; i < cacNut.length; i++) {
             cacNut[i].addActionListener(this);
         }
-        txtTim.addActionListener(this);
         tu.addActionListener(this);
         den.addActionListener(this);
         loc.addActionListener(
@@ -338,14 +350,18 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
                                 if (!dangCapNhatBoLoc) locBangTaiCho(false, false);
                             }
                         });
-        hd.addActionListener(
-                e -> {
+        GiaoDien.ganBoQuet1D(txtTim, false, () -> locBangTaiCho(true, true));
+        GiaoDien.ganBoQuet1D(
+                hd,
+                true,
+                () -> {
                     if (!laAdmin && btnTaiHD.isEnabled()) {
                         btnTaiHD.doClick();
                     }
                 });
-        txtQuetSerialTra.addActionListener(e -> xuLyQuetSerialTra());
+        GiaoDien.ganBoQuet1D(txtQuetSerialTra, true, this::xuLyQuetSerialTra);
         dongGoc.addActionListener(e -> capNhatKhungSerialTheoDongGoc());
+        tabs.addChangeListener(e -> focusOQuet());
 
         table.getSelectionModel()
                 .addListSelectionListener(
@@ -361,12 +377,31 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
                         }
                     }
                 });
-        txtTim.setToolTipText("Gõ mã phiếu, mã hóa đơn, mã NV hoặc nhập SĐT khách rồi nhấn Enter");
+        txtTim.setToolTipText("Gõ mã phiếu, mã hóa đơn, mã nhân viên hoặc nhập số điện thoại khách rồi nhấn Enter");
         tu.setToolTipText("Ngày lập từ: dd/MM/yyyy");
         den.setToolTipText("Ngày lập đến: dd/MM/yyyy");
         ganPhimTat();
         loadDataToTable();
         capNhatForm();
+    }
+
+    public void focusOQuet() {
+        javax.swing.SwingUtilities.invokeLater(
+                () -> {
+                    if (tabs.getSelectedIndex() == 0) {
+                        GiaoDien.tieuDiem(txtTim);
+                        return;
+                    }
+                    if (hd.isEditable() && hd.isEnabled() && hd.getText().trim().isEmpty()) {
+                        GiaoDien.tieuDiem(hd);
+                    } else if (panelChonSerial.isVisible()
+                            && txtQuetSerialTra.isEnabled()
+                            && txtQuetSerialTra.isEditable()) {
+                        GiaoDien.tieuDiem(txtQuetSerialTra);
+                    } else if (hd.isEditable() && hd.isEnabled()) {
+                        GiaoDien.tieuDiem(hd);
+                    }
+                });
     }
 
     public void loadDataToTable() {
@@ -375,39 +410,28 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
             diemTinhLai = new PhieuDoiTra_BUS().getDiemTinhLai();
             locBangTaiCho(true, true);
         } catch (SQLException e) {
-            e.printStackTrace();
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Lỗi tải dữ liệu SQL:\n" + e.getMessage(),
-                    "Lỗi SQL",
-                    JOptionPane.ERROR_MESSAGE);
+            hienLoiSQL(e);
         }
     }
 
     private void locBangTaiCho(boolean traHoaDonTheoSDT, boolean baoLoiNhap) {
         PhieuDoiTra dangChon = phieuDangChon();
         String maChon = dangChon == null ? ma : dangChon.getMaPhieuDoiTra();
-        model.setRowCount(0);
-        hienThi.clear();
         try {
             String t = txtTim.getText().trim().toLowerCase(Locale.ROOT);
             LocalDate a = GiaoDien.docNgayVN(tu.getText(), "Từ ngày");
             LocalDate b = GiaoDien.docNgayVN(den.getText(), "Đến ngày");
             if (b.isBefore(a)) throw new IllegalArgumentException("Khoảng ngày không hợp lệ.");
 
-            List<String> maHD = new ArrayList<>();
-            boolean canTraSDT =
-                    !t.isEmpty() && (traHoaDonTheoSDT || t.matches("^0\\d{9}$"));
-            if (canTraSDT) {
-                // Tra rộng toàn thời gian hóa đơn gốc để không bỏ sót đơn mua trước ngày "Từ" của bộ lọc phiếu trả.
-                List<HoaDon> timHD =
-                        new HoaDon_BUS()
-                                .timKiem(t, LocalDate.of(2020, 1, 1), LocalDate.now(), "", "");
-                for (int i = 0; i < timHD.size(); i++) {
-                    String m = timHD.get(i).getMaHoaDon();
-                    if (m != null && !maHD.contains(m)) maHD.add(m);
-                }
+            model.setRowCount(0);
+            hienThi.clear();
+
+            List<String> phieuKhop = new ArrayList<>();
+            boolean canTraMoRong = !t.isEmpty() && (traHoaDonTheoSDT || t.length() >= 3);
+            if (canTraMoRong) {
+                phieuKhop = new PhieuDoiTra_BUS().timTheoKhachHoacSerialTra(t, a, b);
             }
+            ketQuaLoc.clear();
             for (int idx = 0; idx < ds.size(); idx++) {
                 PhieuDoiTra p = ds.get(idx);
                 if (p == null) continue;
@@ -422,38 +446,25 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
                 String gop =
                         (p.getMaPhieuDoiTra() + " " + maHDGoc + " " + maNVLap + " " + lyDoPhieu)
                                 .toLowerCase(Locale.ROOT);
-                if (!gop.contains(t) && !maHD.contains(maHDGoc)) continue;
+                if (!gop.contains(t) && !phieuKhop.contains(p.getMaPhieuDoiTra())) continue;
                 if (loc.getSelectedIndex() > 0 && !loc.getSelectedItem().equals(p.getTrangThai()))
                     continue;
-                hienThi.add(p);
-                int[] diem = {0, 0};
-                for (int dIdx = 0; dIdx < diemTinhLai.size(); dIdx++) {
-                    Object[] dongDiem = diemTinhLai.get(dIdx);
-                    if (p.getMaPhieuDoiTra().equals(dongDiem[0])) {
-                        diem[0] = ((Number) dongDiem[1]).intValue();
-                        diem[1] = ((Number) dongDiem[2]).intValue();
-                        break;
-                    }
-                }
-                model.addRow(
-                        new Object[] {
-                            p.getMaPhieuDoiTra(),
-                            maHDGoc,
-                            GiaoDien.ngayGioVN(p.getNgayLap()),
-                            maNVLap,
-                            p.getTrangThai(),
-                            diem[0],
-                            diem[1],
-                            lyDoPhieu
-                        });
+                ketQuaLoc.add(p);
             }
+            phanTrang.veTrangDau();
+            hienThiTrangHienTai();
             if (ma != null) {
                 phieuDangMo = null;
                 for (int i = 0; i < ds.size(); i++) {
                     PhieuDoiTra p = ds.get(i);
                     if (ma.equals(p.getMaPhieuDoiTra())) {
                         phieuDangMo = p;
-                        lblMa.setText(ma + " — " + p.getTrangThai());
+                        lblMa.setText(
+                                ma
+                                        + " — "
+                                        + (p.isChoDoiSoatChi()
+                                                ? "Hoàn tất · Chờ đối soát chi"
+                                                : p.getTrangThai()));
                         break;
                     }
                 }
@@ -473,12 +484,7 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
             capNhatNutPhieu();
         } catch (SQLException e) {
             if (baoLoiNhap) {
-                e.printStackTrace();
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Lỗi tải dữ liệu SQL:\n" + e.getMessage(),
-                        "Lỗi SQL",
-                        JOptionPane.ERROR_MESSAGE);
+                hienLoiSQL(e);
             }
         } catch (IllegalArgumentException e) {
             if (baoLoiNhap) {
@@ -488,16 +494,63 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
         }
     }
 
+    private void hienThiTrangHienTai() {
+        model.setRowCount(0);
+        hienThi.clear();
+        List<PhieuDoiTra> trang = phanTrang.layTrangHienTai(ketQuaLoc);
+        for (int idx = 0; idx < trang.size(); idx++) {
+            PhieuDoiTra p = trang.get(idx);
+            String maHDGoc = p.getHoaDonGoc() == null ? "" : p.getHoaDonGoc().getMaHoaDon();
+            String maNVLap =
+                    p.getNhanVienLap() == null ? "" : p.getNhanVienLap().getMaNhanVien();
+            String lyDoPhieu = p.getLyDo() == null ? "" : p.getLyDo();
+            hienThi.add(p);
+            int[] diem = {0, 0};
+            for (int dIdx = 0; dIdx < diemTinhLai.size(); dIdx++) {
+                Object[] dongDiem = diemTinhLai.get(dIdx);
+                if (p.getMaPhieuDoiTra().equals(dongDiem[0])) {
+                    diem[0] = ((Number) dongDiem[1]).intValue();
+                    diem[1] = ((Number) dongDiem[2]).intValue();
+                    break;
+                }
+            }
+            model.addRow(
+                    new Object[] {
+                        p.getMaPhieuDoiTra(),
+                        maHDGoc,
+                        GiaoDien.ngayGioVN(p.getNgayLap()),
+                        maNVLap,
+                        p.isChoDoiSoatChi() ? "Hoàn tất · Chờ đối soát chi" : p.getTrangThai(),
+                        diem[0],
+                        diem[1],
+                        lyDoPhieu
+                    });
+        }
+        capNhatNutPhieu();
+        GiaoDien.chinhCot(table);
+    }
+
     private void hienDong() throws SQLException {
         modelCT.setRowCount(0);
         ChiTietDoiTra_BUS chiTietBUS = new ChiTietDoiTra_BUS();
         List<Object[]> tienTinhLai =
                 ma == null ? new ArrayList<>() : chiTietBUS.getTienHoanTinhLai(ma);
         double tongHoan = chiTietBUS.tinhTongTienHoan(tienTinhLai);
+        boolean coDongChuaLuu = false;
+        for (int idx = 0; idx < dong.size(); idx++) {
+            if (dong.get(idx).getPhieuDoiTra() == null) {
+                coDongChuaLuu = true;
+                break;
+            }
+        }
         if (ma == null) {
             lblTongHoanDuKien.setText("Tổng hoàn dự kiến: Tính khi lưu");
+        } else if (phieuDangMo != null && "Từ chối".equals(phieuDangMo.getTrangThai())) {
+            lblTongHoanDuKien.setText("Phiếu đã từ chối (0 đ)");
         } else if (phieuDangMo != null && "Hoàn tất".equals(phieuDangMo.getTrangThai())) {
             lblTongHoanDuKien.setText("Tổng hoàn đã chốt: " + formatGia(tongHoan) + " đ");
+        } else if (coDongChuaLuu) {
+            lblTongHoanDuKien.setText("Tổng hoàn dự kiến: Tính lại khi lưu");
         } else {
             lblTongHoanDuKien.setText("Tổng hoàn dự kiến: " + formatGia(tongHoan) + " đ");
         }
@@ -527,7 +580,7 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
                     break;
                 }
             }
-            String loaiDong = d.isLaQuaTang() ? "Quà tặng KM (0đ)" : "Hàng mua";
+            String loaiDong = d.isLaQuaTang() ? "Quà tặng khuyến mãi (0đ)" : "Hàng mua";
             String serialTxt =
                     (d.getDanhSachSerialTra() == null || d.getDanhSachSerialTra().isBlank())
                             ? "—"
@@ -555,6 +608,7 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
         GiaoDien.chinhCot(tableCT);
         capNhatKhungSerialTheoDongGoc();
         capNhatForm();
+        capNhatGioiHanSoLuongTra();
     }
 
     private void taiDongHD() throws Exception {
@@ -566,7 +620,7 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
             lblThongTinHD.setForeground(ERROR);
             lblThongTinHD.setText("Chưa tìm thấy hóa đơn đã thanh toán: " + maHDNhap);
             throw new IllegalArgumentException(
-                    "Nhập mã hóa đơn đã thanh toán. Tra SĐT hoặc Serial trong mục Hóa đơn để lấy mã.");
+                    "Nhập mã hóa đơn đã thanh toán. Tra số điện thoại hoặc Serial trong mục Hóa đơn để lấy mã.");
         }
         List<ChiTietHoaDon> dsDongGoc = new ChiTietHoaDon_BUS().getTheoHoaDon(h.getMaHoaDon());
         boolean coQuaTang = false;
@@ -588,13 +642,13 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
         }
         lblThongTinHD.setForeground(PRIMARY);
         lblThongTinHD.setText(
-                "HĐ: "
+                "Hóa đơn: "
                         + h.getMaHoaDon()
                         + " · Ngày: "
-                        + GiaoDien.ngayVN(h.getNgayLap())
+                        + GiaoDien.ngayVN(h.getNgayThanhToan())
                         + " · Thanh toán: "
                         + h.getHinhThucThanhToan()
-                        + " · KM: "
+                        + " · Khuyến mãi: "
                         + moTaKM);
         btnThemQuaTang.setVisible(!laAdmin && coQuaTang);
         capNhatKhungSerialTheoDongGoc();
@@ -683,6 +737,64 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
         danhSachTickSerial.repaint();
         panelChonSerial.revalidate();
         panelChonSerial.repaint();
+        capNhatGioiHanSoLuongTra();
+    }
+
+    /** Khóa giới hạn JSpinner số lượng trả ngay theo số còn lại của dòng gốc đang chọn. */
+    private void capNhatGioiHanSoLuongTra() {
+        if (laAdmin) return;
+        boolean formMo =
+                ma == null
+                        || (phieuDangMo != null
+                                && "Chờ duyệt".equals(phieuDangMo.getTrangThai())
+                                && cuaMinh(phieuDangMo));
+        if (!formMo) return;
+
+        ChiTietHoaDon g = (ChiTietHoaDon) dongGoc.getSelectedItem();
+        if (g == null || g.getSanPham() == null || g.getHoaDon() == null) {
+            return;
+        }
+        int conDuocTraDB = g.getSoLuong();
+        try {
+            conDuocTraDB =
+                    new PhieuDoiTra_BUS()
+                            .soConTra(
+                                    g.getHoaDon().getMaHoaDon(),
+                                    g.getSanPham().getMaSanPham(),
+                                    g.isLaQuaTang(),
+                                    ma);
+        } catch (SQLException ignore) {
+        }
+        int daThem = tinhTongSoLuongTrongBangTam(g.getSanPham().getMaSanPham(), g.isLaQuaTang());
+        int soConLai = Math.max(0, conDuocTraDB - daThem);
+        if (soConLai > 0) {
+            int hienTai = ((Number) sl.getValue()).intValue();
+            int giaTriMoi = Math.max(1, Math.min(hienTai, soConLai));
+            sl.setModel(new SpinnerNumberModel(giaTriMoi, 1, soConLai, 1));
+            javax.swing.JComponent ed = sl.getEditor();
+            if (ed instanceof JSpinner.DefaultEditor) {
+                javax.swing.JFormattedTextField ftf = ((JSpinner.DefaultEditor) ed).getTextField();
+                if (ftf.getFormatter() instanceof javax.swing.text.NumberFormatter) {
+                    javax.swing.text.NumberFormatter nf =
+                            (javax.swing.text.NumberFormatter) ftf.getFormatter();
+                    nf.setAllowsInvalid(false);
+                    nf.setCommitsOnValidEdit(true);
+                }
+            }
+            sl.setEnabled(true);
+            btnThem.setEnabled(true);
+            btnThem.setToolTipText("Thêm dòng sản phẩm trả vào danh sách");
+            if (!g.getSanPham().isQuanLySerial()) {
+                lblHuongDanSerial.setText(
+                        "Còn được trả: " + soConLai + " / " + conDuocTraDB + " sản phẩm.");
+            }
+        } else {
+            sl.setModel(new SpinnerNumberModel(0, 0, 0, 1));
+            sl.setEnabled(false);
+            btnThem.setEnabled(false);
+            btnThem.setToolTipText("Sản phẩm này đã được chọn đủ số lượng còn lại (0 khả dụng).");
+            lblHuongDanSerial.setText("Đã chọn đủ số lượng tối đa của sản phẩm này.");
+        }
     }
 
     private int demSoSerialDangTick() {
@@ -709,7 +821,7 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
     private void capNhatNhanDemSerial(int tongKhaDung) {
         int daTick = demSoSerialDangTick();
         lblHuongDanSerial.setText(
-                "Serial thuộc HĐ gốc còn trả được: "
+                "Serial thuộc hóa đơn gốc còn trả được: "
                         + tongKhaDung
                         + " · Đã chọn: "
                         + daTick
@@ -717,7 +829,7 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
     }
 
     private void xuLyQuetSerialTra() {
-        String nhap = txtQuetSerialTra.getText().trim();
+        String nhap = GiaoDien.chuanHoaMaQuet(txtQuetSerialTra.getText());
         if (nhap.isEmpty()) return;
         for (int i = 0; i < dsCheckSerial.size(); i++) {
             JCheckBox chk = dsCheckSerial.get(i);
@@ -839,19 +951,10 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
             }
         }
 
-        for (int i = 0; i < dong.size(); i++) {
-            ChiTietDoiTra a = dong.get(i);
-            if (a.getChiTietHoaDon().getSanPham().getMaSanPham().equalsIgnoreCase(maSP)
-                    && a.isLaQuaTang() == quaTang
-                    && a.isNguyenVen() == nguyenVenMoi) {
-                throw new IllegalArgumentException(
-                        "Dòng sản phẩm cùng tình trạng ("
-                                + loaiChon
-                                + ") đã có trong bảng. Hãy bỏ dòng rồi thêm lại nếu cần đổi SL.");
-            }
-        }
-
         int n = ((Number) sl.getValue()).intValue();
+        if (n <= 0) {
+            throw new IllegalArgumentException("Số lượng trả phải lớn hơn 0.");
+        }
         int conDuocTra = bus.soConTra(maHD, maSP, quaTang, ma);
         int daCoCungNhom = tinhTongSoLuongTrongBangTam(maSP, quaTang);
         if (daCoCungNhom + n > conDuocTra) {
@@ -862,19 +965,20 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
         }
 
         String chuoiSerial = null;
+        List<String> dsSrMoi = new ArrayList<>();
         if (g.getSanPham().isQuanLySerial()) {
-            List<String> dsSrTick = layDanhSachSerialDangTick();
-            if (dsSrTick.size() != n) {
+            dsSrMoi = layDanhSachSerialDangTick();
+            if (dsSrMoi.size() != n) {
                 throw new IllegalArgumentException(
                         "Sản phẩm '"
                                 + g.getSanPham().getTenSanPham()
                                 + "' quản lý theo Serial: vui lòng tick chọn đúng "
                                 + n
                                 + " mã Serial khách mang trả (đang chọn "
-                                + dsSrTick.size()
+                                + dsSrMoi.size()
                                 + ").");
             }
-            chuoiSerial = SanPhamSerial_BUS.gopChuoiSerial(dsSrTick);
+            chuoiSerial = SanPhamSerial_BUS.gopChuoiSerial(dsSrMoi);
         }
 
         String ghiChu = txtGhiChuTinhTrang.getText().trim();
@@ -882,6 +986,25 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
             ghiChu = loaiChon;
         }
 
+        // Chặn trùng dòng cùng sản phẩm + cùng tình trạng; khác tình trạng được tách dòng riêng
+        ChiTietDoiTra dongCungTinhTrang = null;
+        for (int i = 0; i < dong.size(); i++) {
+            ChiTietDoiTra a = dong.get(i);
+            if (a.getChiTietHoaDon().getSanPham().getMaSanPham().equalsIgnoreCase(maSP)
+                    && a.isLaQuaTang() == quaTang
+                    && a.isNguyenVen() == nguyenVenMoi) {
+                dongCungTinhTrang = a;
+                break;
+            }
+        }
+        if (dongCungTinhTrang != null) {
+            throw new IllegalArgumentException(
+                    "Sản phẩm '"
+                            + g.getSanPham().getTenSanPham()
+                            + "' với tình trạng '"
+                            + loaiChon
+                            + "' đã có trong danh sách trả. Hãy bỏ dòng cũ để thêm lại hoặc chọn tình trạng khác.");
+        }
         ChiTietDoiTra d = new ChiTietDoiTra();
         d.setChiTietHoaDon(g);
         d.setLaQuaTang(quaTang);
@@ -907,7 +1030,9 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
                     JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        ChiTietDoiTra d = dong.get(tableCT.convertRowIndexToModel(r));
+        int modelIdx = tableCT.convertRowIndexToModel(r);
+        if (modelIdx < 0 || modelIdx >= dong.size()) return;
+        ChiTietDoiTra d = dong.get(modelIdx);
         List<String> sr = d.tachDanhSachSerialTra();
         String noiDung =
                 sr.isEmpty()
@@ -943,6 +1068,7 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
         lblThongTinHD.setText("Nhập mã hóa đơn đã thanh toán rồi bấm Lấy sản phẩm.");
         hienDong();
         capNhatNutPhieu();
+        GiaoDien.chinhCot(table);
     }
 
     @Override
@@ -957,10 +1083,12 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
             if (o.equals(btnMoi)) {
                 datLaiTabChiTiet();
                 tabs.setSelectedIndex(1);
+                focusOQuet();
                 return;
             }
             if (o.equals(btnTaiHD)) {
                 taiDongHD();
+                focusOQuet();
                 return;
             }
             if (o.equals(btnChonDuSerial)) {
@@ -985,7 +1113,10 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
             if (o.equals(btnBo)) {
                 int i = tableCT.getSelectedRow();
                 if (i >= 0) {
-                    dong.remove(tableCT.convertRowIndexToModel(i));
+                    int modelIdx = tableCT.convertRowIndexToModel(i);
+                    if (modelIdx >= 0 && modelIdx < dong.size()) {
+                        dong.remove(modelIdx);
+                    }
                 }
                 hienDong();
                 return;
@@ -1027,7 +1158,12 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
                 lyDo.setText(p.getLyDo());
                 dong.clear();
                 dong.addAll(new ChiTietDoiTra_BUS().getTheoPhieu(ma));
-                lblMa.setText(ma + " — " + p.getTrangThai());
+                lblMa.setText(
+                        ma
+                                + " — "
+                                + (p.isChoDoiSoatChi()
+                                        ? "Hoàn tất · Chờ đối soát chi"
+                                        : p.getTrangThai()));
                 taiDongHD();
                 hienDong();
                 capNhatNutPhieu();
@@ -1054,6 +1190,17 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
                     bus.duyet(p.getMaPhieuDoiTra(), false, reason, tk);
                 }
             } else if (o.equals(btnHoan) || o.equals(btnHoanCT)) {
+                if (p.isChoDoiSoatChi()) {
+                    if (xacNhan(
+                            this,
+                            "Đối chiếu tiền mặt hoặc giao dịch chuyển khoản. Khách đã nhận tiền hoàn của phiếu "
+                                    + p.getMaPhieuDoiTra()
+                                    + "?")) {
+                        bus.xacNhanDaChi(p.getMaPhieuDoiTra(), tk);
+                        loadDataToTable();
+                    }
+                    return;
+                }
                 double tien = bus.duTinh(p.getMaPhieuDoiTra(), tk);
                 HoaDon h = new HoaDon_BUS().tim(p.getHoaDonGoc().getMaHoaDon());
                 String hinhThuc =
@@ -1064,14 +1211,19 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
                         this,
                         "Hoàn "
                                 + formatGia(tien)
-                                + " VND theo "
+                                + " đ theo "
                                 + hinhThuc
-                                + ". Đã kiểm tra giao dịch hoàn thực tế?\n"
-                                + "Chỉ xác nhận sau khi hoàn tiền cho khách.")) {
+                                + "? Ghi nhận phiếu trước khi giao tiền cho khách.")) {
                     bus.hoanTat(p.getMaPhieuDoiTra(), tien, tk);
-                    JOptionPane.showMessageDialog(
+                    if (xacNhan(
                             this,
-                            "Đã ghi nhận hoàn tất. Tồn kho, trạng thái Serial và điểm đã cập nhật cùng giao dịch.");
+                            "Giao "
+                                    + formatGia(tien)
+                                    + " đ qua "
+                                    + hinhThuc
+                                    + ". Xác nhận khi khách đã nhận tiền. Đóng hộp thoại để đối soát sau.")) {
+                        bus.xacNhanDaChi(p.getMaPhieuDoiTra(), tk);
+                    }
                 }
             }
             loadDataToTable();
@@ -1081,19 +1233,29 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
                 hienDong();
             }
         } catch (SQLException ex) {
-            ex.printStackTrace();
-            JOptionPane.showMessageDialog(
-                    this, "Lỗi SQL:\n" + ex.getMessage(), "Lỗi SQL", JOptionPane.ERROR_MESSAGE);
+            hienLoiSQL(ex);
         } catch (Exception ex) {
             thongBaoLoi(this, ex);
         }
+    }
+
+    private void hienLoiSQL(SQLException ex) {
+        if (ex.getSQLState() != null) {
+            ex.printStackTrace();
+        }
+        String thongDiep = ex.getMessage();
+        if (thongDiep == null || thongDiep.trim().isEmpty()) {
+            thongDiep = "Không thể kết nối cơ sở dữ liệu SQL Server.";
+        }
+        JOptionPane.showMessageDialog(
+                this, thongDiep, "Không thực hiện được", JOptionPane.ERROR_MESSAGE);
     }
 
     private PhieuDoiTra phieuDangChon() {
         int i = table.getSelectedRow();
         if (i < 0) return null;
         i = table.convertRowIndexToModel(i);
-        return i < hienThi.size() ? hienThi.get(i) : null;
+        return (i >= 0 && i < hienThi.size()) ? hienThi.get(i) : null;
     }
 
     private boolean cuaMinh(PhieuDoiTra p) {
@@ -1111,13 +1273,36 @@ public class PhieuDoiTra_GUI extends JPanel implements ActionListener {
         btnXoa.setEnabled(!laAdmin && choDuyet && cuaMinh(p));
         btnDuyet.setEnabled(laAdmin && choDuyet);
         btnTuChoi.setEnabled(laAdmin && choDuyet);
-        btnHoan.setEnabled(!laAdmin && p != null && "Đã duyệt".equals(p.getTrangThai()));
+        if (laAdmin) {
+            boolean choDoiSoat = p != null && p.isChoDoiSoatChi();
+            btnHoan.setText("Đối soát khoản chi");
+            btnHoan.setVisible(choDoiSoat);
+            btnHoan.setEnabled(choDoiSoat);
+        } else {
+            btnHoan.setText(
+                    p != null && p.isChoDoiSoatChi() ? "Đối soát khoản chi" : "Hoàn tất trả hàng");
+            btnHoan.setEnabled(
+                    p != null && (p.isChoDoiSoatChi() || "Đã duyệt".equals(p.getTrangThai())));
+        }
 
         boolean choDuyetCT = phieuDangMo != null && "Chờ duyệt".equals(phieuDangMo.getTrangThai());
         btnDuyetCT.setEnabled(laAdmin && choDuyetCT);
         btnTuChoiCT.setEnabled(laAdmin && choDuyetCT);
-        btnHoanCT.setEnabled(
-                !laAdmin && phieuDangMo != null && "Đã duyệt".equals(phieuDangMo.getTrangThai()));
+        if (laAdmin) {
+            boolean choDoiSoatCT = phieuDangMo != null && phieuDangMo.isChoDoiSoatChi();
+            btnHoanCT.setText("Đối soát khoản chi");
+            btnHoanCT.setVisible(choDoiSoatCT);
+            btnHoanCT.setEnabled(choDoiSoatCT);
+        } else {
+            btnHoanCT.setText(
+                    phieuDangMo != null && phieuDangMo.isChoDoiSoatChi()
+                            ? "Đối soát khoản chi"
+                            : "Hoàn tất trả hàng");
+            btnHoanCT.setEnabled(
+                    phieuDangMo != null
+                            && (phieuDangMo.isChoDoiSoatChi()
+                                    || "Đã duyệt".equals(phieuDangMo.getTrangThai())));
+        }
     }
 
     /** Chỉ nhân viên lập mới sửa phiếu chờ duyệt của mình; Quản lý chỉ kiểm tra & duyệt. */

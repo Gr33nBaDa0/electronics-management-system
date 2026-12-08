@@ -80,14 +80,6 @@ public class ChiTietDoiTra {
 
     public void setTinhTrangHang(String tinhTrangHang) {
         this.tinhTrangHang = tinhTrangHang == null ? null : tinhTrangHang.trim();
-        if (this.tinhTrangHang != null) {
-            if ("Lỗi".equals(this.tinhTrangHang) || "Lỗi đổi trả".equals(this.tinhTrangHang)) {
-                this.loaiTinhTrang = this.tinhTrangHang;
-            } else if ("Nguyên vẹn".equals(this.tinhTrangHang)
-                    && (this.loaiTinhTrang == null || this.loaiTinhTrang.trim().isEmpty())) {
-                this.loaiTinhTrang = "Nguyên vẹn";
-            }
-        }
     }
 
     public boolean isLaQuaTang() {

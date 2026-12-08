@@ -4,12 +4,18 @@ import java.math.BigInteger;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+
+
 public class PhieuDoiTra {
     private String maPhieuDoiTra;
     private HoaDon hoaDonGoc;
     private NhanVien nhanVienLap;
     private NhanVien quanLyDuyet;
     private PhanCongCa phanCongHoanTien;
+    private boolean choDoiSoatChi;
+    public boolean isChoDoiSoatChi() { return choDoiSoatChi; }
+    public void setChoDoiSoatChi(boolean cho) { choDoiSoatChi = cho; }
+
     private LocalDateTime ngayLap;
     private String lyDo;
     private String trangThai;
@@ -150,7 +156,8 @@ public class PhieuDoiTra {
                 || HoaDon.soSanhTien(tienDaHoan + tienHoanLanNay, tongTienHoaDon) > 0) {
             throw new IllegalArgumentException("Dữ liệu tính điểm đổi trả không hợp lệ.");
         }
-        // Quy đổi sang đơn vị xu (0.01) bằng số nguyên lớn để phép chia tỷ lệ không sai số làm tròn.
+        // Tiền vẫn là double. Đổi tạm sang đơn vị 0,01 để chia lấy phần nguyên
+        // chính xác, tránh trường hợp 12 điểm thành 11,999999... rồi bị làm tròn xuống.
         if (tongTienHoaDon * 100.0 >= Long.MAX_VALUE) {
             throw new IllegalArgumentException("Số tiền vượt giới hạn tính điểm.");
         }
@@ -168,37 +175,31 @@ public class PhieuDoiTra {
         return diemLanNay;
     }
 
-    /** Cộng dồn tiền hoàn các dòng chi tiết đã làm tròn chuẩn tiền tệ. */
+    /** Cộng tiền các dòng đã tính từ dữ liệu gốc. */
     public double getTongTienHoan(java.util.Collection<Double> tienCacDong) {
-        if (tienCacDong == null) return 0.0;
-        double tong = 0.0;
-        for (Double tien : tienCacDong) {
-            if (tien != null) tong = HoaDon.lamTronTien(tong + tien);
-        }
+        double tong = 0;
+        for (double tien : tienCacDong) tong = HoaDon.lamTronTien(tong + tien);
         return tong;
     }
 
     /**
-     * Phân bổ lại tiền hoàn và điểm thưởng lũy kế cho toàn bộ lịch sử đổi trả của hóa đơn gốc.
-     * Mỗi phần tử kết quả: {maPhieu, List<{maSP, tienHoan, laQuaTang, loaiTinhTrang}>, tongHoan, diemHoan, diemThu}.
-     * Chỉ tính các phiếu đã Hoàn tất và phiếu đang dự tính (maDuTinh, nếu có), theo thứ tự ngày lập rồi mã phiếu.
+     * Tính từ dữ liệu gốc, không đọc cột tiền/điểm dẫn xuất ở SQL.
+     * Kết quả mỗi phiếu: {mã phiếu, List<{mã SP, tiền hoàn}>, tổng hoàn, điểm hoàn, điểm thu}.
+     * Chỉ tính phiếu Hoàn tất và phiếu đang dự tính (nếu có).
+     * Thứ tự cố định: ngày lập rồi mã phiếu, vì dữ liệu hiện tại không lưu giờ hoàn tất.
      */
     public java.util.List<Object[]> tinhKetQua(
             java.util.List<ChiTietHoaDon> dongGoc,
             java.util.List<PhieuDoiTra> lichSu,
             java.util.List<ChiTietDoiTra> cacDongTra, String maDuTinh) {
         if (hoaDonGoc == null) throw new IllegalArgumentException("Thiếu hóa đơn gốc.");
-        if (dongGoc == null || lichSu == null || cacDongTra == null) {
-            throw new IllegalArgumentException("Thiếu dữ liệu tính kết quả đổi trả.");
-        }
         java.util.List<PhieuDoiTra> thuTu = new java.util.ArrayList<>();
         for (PhieuDoiTra p : lichSu) {
-            if (p == null || p.getMaPhieuDoiTra() == null) continue;
             if ("Hoàn tất".equals(p.getTrangThai())
                     || (p.getMaPhieuDoiTra().equals(maDuTinh)
                         && !"Từ chối".equals(p.getTrangThai()))) thuTu.add(p);
         }
-        // Sắp xếp danh sách bản sao theo thứ tự thời gian lập phiếu rồi mã phiếu.
+        // Sắp xếp bằng vòng lặp, không thay đổi danh sách nhận từ DAO/GUI.
         for (int i = 0; i < thuTu.size() - 1; i++) {
             for (int j = i + 1; j < thuTu.size(); j++) {
                 PhieuDoiTra a = thuTu.get(i), b = thuTu.get(j);
@@ -217,6 +218,8 @@ public class PhieuDoiTra {
         java.util.List<Object[]> luyKe = new java.util.ArrayList<>();
         java.util.List<Object[]> phanBo = hoaDonGoc.phanBoTienThucTra(dongGoc);
         double tongHoaDon = hoaDonGoc.getTongThanhToan(dongGoc), tienDaHoan = 0;
+        double luyKeChuaLamTron = 0;
+        boolean lamTronNghin = hoaDonGoc.apDungLamTronNghin();
         int diemDaHoan = 0, diemDaThu = 0;
         for (PhieuDoiTra p : thuTu) {
             if (p.getHoaDonGoc() == null || !hoaDonGoc.getMaHoaDon()
@@ -225,16 +228,7 @@ public class PhieuDoiTra {
             java.util.List<Object[]> tienCacDong = new java.util.ArrayList<>();
             java.util.List<Double> cacKhoanTien = new java.util.ArrayList<>();
             for (ChiTietDoiTra d : cacDongTra) {
-                if (d == null
-                        || d.getPhieuDoiTra() == null
-                        || !p.getMaPhieuDoiTra().equals(d.getPhieuDoiTra().getMaPhieuDoiTra())) {
-                    continue;
-                }
-                if (d.getChiTietHoaDon() == null
-                        || d.getChiTietHoaDon().getSanPham() == null
-                        || d.getChiTietHoaDon().getSanPham().getMaSanPham() == null) {
-                    throw new IllegalArgumentException("Dòng đổi trả thiếu thông tin sản phẩm.");
-                }
+                if (!p.getMaPhieuDoiTra().equals(d.getPhieuDoiTra().getMaPhieuDoiTra())) continue;
                 String maSP = d.getChiTietHoaDon().getSanPham().getMaSanPham();
                 boolean quaTang = d.isLaQuaTang();
                 ChiTietHoaDon goc = null;
@@ -276,6 +270,12 @@ public class PhieuDoiTra {
                         ((Number) daTra[1]).intValue(), ((Number) daTra[2]).doubleValue());
                 daTra[1] = ((Number) daTra[1]).intValue() + d.getSoLuongTra();
                 daTra[2] = HoaDon.lamTronTien(((Number) daTra[2]).doubleValue() + tien);
+                // Làm tròn theo lũy kế để trả nhiều lần vẫn khớp với số tiền đã thu.
+                if (lamTronNghin) {
+                    double truoc = HoaDon.lamTronNghin(luyKeChuaLamTron);
+                    luyKeChuaLamTron = HoaDon.lamTronTien(luyKeChuaLamTron + tien);
+                    tien = HoaDon.lamTronNghin(luyKeChuaLamTron) - truoc;
+                }
                 tienCacDong.add(
                         new Object[] {
                             maSP,

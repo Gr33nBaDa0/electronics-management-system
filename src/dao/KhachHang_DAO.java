@@ -10,6 +10,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -18,6 +19,18 @@ public class KhachHang_DAO {
 
     private static Connection layKetNoi() throws SQLException {
         Connection con = ConnectDB.getConnection();
+        boolean hopLe = false;
+        if (con != null) {
+            try {
+                hopLe = !con.isClosed() && con.isValid(2);
+            } catch (SQLException | AbstractMethodError ignore) {
+                hopLe = false;
+            }
+        }
+        if (!hopLe) {
+            ConnectDB.dongKetNoi();
+            con = ConnectDB.getConnection();
+        }
         if (con == null || con.isClosed()) {
             throw new SQLException(
                     "Chưa kết nối được SQL Server. Vui lòng kiểm tra dịch vụ cơ sở dữ liệu.");
@@ -100,33 +113,36 @@ public class KhachHang_DAO {
 
     /** Mã hiển thị trên form; không giữ chỗ trước khi người dùng Lưu. */
     public String layMaTiepTheo() throws SQLException {
-        Connection con = layKetNoi();
-        return taoMaTiepTheo(con, false);
+        return taoMaTiepTheo(layKetNoi(), false);
     }
 
-    /** Khi thêm, gọi trong transaction và khóa phạm vi mã trên SQL Server. */
+    /** Sinh mã khách hàng theo năm hiện hành dạng KH2026xxxx, khóa phạm vi khi ghi. */
     private String taoMaTiepTheo(Connection con, boolean khoa) throws SQLException {
         if (con == null || con.isClosed()) {
             throw new SQLException("Chưa kết nối được SQL Server.");
         }
+        int nam = LocalDate.now().getYear();
+        String tienTo = "KH" + nam;
         String sql =
-                "SELECT MaKhachHang FROM dbo.KhachHang"
+                "SELECT TOP (1) MaKhachHang FROM dbo.KhachHang"
                         + (khoa ? " WITH (UPDLOCK,HOLDLOCK)" : "")
-                        + " WHERE MaKhachHang LIKE 'KH%' ORDER BY MaKhachHang DESC";
+                        + " WHERE MaKhachHang LIKE ? ORDER BY MaKhachHang DESC";
         int lonNhat = 0;
-        try (PreparedStatement stmt = con.prepareStatement(sql);
-                ResultSet rs = stmt.executeQuery()) {
-            while (rs.next()) {
-                String ma = rs.getString("MaKhachHang");
-                if (ma != null && ma.matches("(?i)KH[0-9]{3}")) {
-                    lonNhat = Math.max(lonNhat, Integer.parseInt(ma.substring(2)));
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setString(1, tienTo + "[0-9][0-9][0-9][0-9]");
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    String ma = rs.getString(1);
+                    if (ma != null && ma.length() > tienTo.length()) {
+                        lonNhat = Integer.parseInt(ma.substring(tienTo.length()));
+                    }
                 }
             }
         }
-        if (lonNhat >= 999) {
-            throw new SQLException("Đã hết dải mã khách hàng (tối đa KH999).");
+        if (lonNhat >= 9999) {
+            throw new SQLException("Đã hết dải mã KH năm " + nam + ".");
         }
-        return String.format(Locale.ROOT, "KH%03d", lonNhat + 1);
+        return tienTo + String.format(Locale.ROOT, "%04d", lonNhat + 1);
     }
 
     public List<KhachHang> getAllKhachHang() throws SQLException {
@@ -155,6 +171,49 @@ public class KhachHang_DAO {
                 return rs.next() ? docKhachHang(rs) : null;
             }
         }
+    }
+
+    /** Tra cứu trực tiếp một khách hàng theo mã (dùng khi POS cần làm mới điểm tích lũy). */
+    public KhachHang timTheoMa(String ma) throws SQLException {
+        if (ma == null || ma.trim().isEmpty()) {
+            return null;
+        }
+        return tim(layKetNoi(), ma.trim());
+    }
+
+    /** Tìm nhanh tối đa {@code gioiHan} khách hàng theo SĐT, mã hoặc họ tên ngay tại SQL Server. */
+    public List<KhachHang> timNhanh(String tuKhoa, int gioiHan) throws SQLException {
+        List<KhachHang> ds = new ArrayList<>();
+        if (tuKhoa == null || tuKhoa.trim().isEmpty()) {
+            return ds;
+        }
+        String sach = tuKhoa.trim();
+        int top = Math.max(1, Math.min(gioiHan, 50));
+        String mau = "%" + sach + "%";
+        String mauBatDau = sach + "%";
+        String sql =
+                "SELECT TOP ("
+                        + top
+                        + ") * FROM dbo.KhachHang"
+                        + " WHERE SoDienThoai LIKE ? OR MaKhachHang LIKE ? OR HoTen LIKE ?"
+                        + " ORDER BY CASE WHEN SoDienThoai = ? THEN 0"
+                        + " WHEN SoDienThoai LIKE ? THEN 1"
+                        + " WHEN MaKhachHang = ? THEN 2 ELSE 3 END, SoDienThoai, MaKhachHang";
+        Connection con = layKetNoi();
+        try (PreparedStatement stmt = con.prepareStatement(sql)) {
+            stmt.setString(1, mau);
+            stmt.setString(2, mau);
+            stmt.setString(3, mau);
+            stmt.setString(4, sach);
+            stmt.setString(5, mauBatDau);
+            stmt.setString(6, sach);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    ds.add(docKhachHang(rs));
+                }
+            }
+        }
+        return ds;
     }
 
     static KhachHang tim(Connection con, String ma) throws SQLException {
@@ -218,16 +277,35 @@ public class KhachHang_DAO {
         con.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
         con.setAutoCommit(false);
         try {
-            new TaiKhoan_DAO().kiemTraQuyen(tk, false);
+            new TaiKhoan_DAO().kiemTraQuyen(tk, true);
+            String sqlKiemTraHD = "SELECT TOP (1) 1 FROM dbo.HoaDon WHERE MaKhachHang=?";
+            try (PreparedStatement stmtHD = con.prepareStatement(sqlKiemTraHD)) {
+                stmtHD.setString(1, ma);
+                try (ResultSet rsHD = stmtHD.executeQuery()) {
+                    if (rsHD.next()) {
+                        throw new SQLException(
+                                "Không thể xóa khách hàng "
+                                        + ma
+                                        + " vì đã phát sinh hóa đơn mua hàng.");
+                    }
+                }
+            }
             String sql = "DELETE FROM dbo.KhachHang WHERE MaKhachHang=?";
             int soDongXoa;
             try (PreparedStatement stmt = con.prepareStatement(sql)) {
                 stmt.setString(1, ma);
                 soDongXoa = stmt.executeUpdate();
+            } catch (SQLException fkEx) {
+                if (fkEx.getErrorCode() == 547) {
+                    throw new SQLException(
+                            "Không thể xóa khách hàng "
+                                    + ma
+                                    + " vì đang gắn với chứng từ liên quan.");
+                }
+                throw fkEx;
             }
             if (soDongXoa != 1) {
-                throw new SQLException(
-                        "Không tìm thấy dữ liệu. Chứng từ liên quan được giữ bởi khóa ngoại.");
+                throw new SQLException("Không tìm thấy khách hàng cần xóa.");
             }
             con.commit();
         } catch (SQLException | RuntimeException e) {

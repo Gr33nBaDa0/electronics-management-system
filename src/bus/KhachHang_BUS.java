@@ -9,7 +9,8 @@ import java.util.List;
 
 public class KhachHang_BUS {
     private static final String REGEX_SDT = "^0\\d{9}$";
-    private static final String REGEX_EMAIL = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
+    private static final String REGEX_EMAIL =
+            "^[A-Za-z0-9+_.-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}$";
     private final KhachHang_DAO dao = new KhachHang_DAO();
 
     public String layMaTiepTheo() throws SQLException {
@@ -25,6 +26,17 @@ public class KhachHang_BUS {
             return null;
         }
         return dao.timTheoSoDienThoai(sdt.trim());
+    }
+
+    public KhachHang timTheoMa(String ma) throws SQLException {
+        if (ma == null || ma.trim().isEmpty()) {
+            return null;
+        }
+        return dao.timTheoMa(ma.trim());
+    }
+
+    public List<KhachHang> timNhanh(String tuKhoa, int gioiHan) throws SQLException {
+        return dao.timNhanh(tuKhoa, gioiHan);
     }
 
     public void kiemTraHopLe(KhachHang x) throws SQLException {

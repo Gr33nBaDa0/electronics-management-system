@@ -83,7 +83,10 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
     private List<ChuongTrinhKhuyenMai> tatCaKhuyenMai = new ArrayList<>();
     private List<KhachHang> tatCaKhachHang = new ArrayList<>();
     private List<Object[]> danhSachBanChay = new ArrayList<>();
+    private final List<Object[]> ketQuaLocUngVien = new ArrayList<>();
     private final List<SanPham> hienThi = new ArrayList<>();
+    private final GiaoDien.ThanhPhanTrang phanTrang =
+            new GiaoDien.ThanhPhanTrang(this::hienThiTrangHienTai);
     private final List<SanPham> dsSoSanh = new ArrayList<>();
 
     private SanPham spDangChon;
@@ -94,8 +97,8 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
 
     // ===== Phần A: Bộ lọc đa tiêu chí kết hợp đồng thời (AND) =====
     private final JTextField txtTuKhoa = new JTextField(16),
-            txtGiaTu = new JTextField(9),
-            txtGiaDen = new JTextField(9),
+            txtGiaTu = new JTextField(7),
+            txtGiaDen = new JTextField(7),
             txtThongSo = new JTextField(18);
     private final JComboBox<String> cboLoaiHang = new JComboBox<>(new String[] {"Tất cả"}),
             cboThuongHieu = new JComboBox<>(new String[] {"Tất cả"}),
@@ -106,12 +109,12 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                                 "Tất cả",
                                 "Còn hàng",
                                 "Đang có khuyến mãi",
-                                "Hàng tồn lâu cần đẩy tư vấn"
+                                "Hàng tồn lâu"
                             }),
             cboSapXep =
                     new JComboBox<>(
                             new String[] {
-                                "Ưu tiên đẩy tồn kho",
+                                "Ưu tiên tồn kho lâu",
                                 "Bán chạy nhất",
                                 "Giá tăng dần",
                                 "Giá giảm dần"
@@ -125,20 +128,20 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
             btnGia7Den15M = GiaoDien.nut("7 – 15 triệu"),
             btnGiaTren15M = GiaoDien.nut("> 15 triệu"),
             btnLoc = GiaoDien.nutChinh("Tìm & Lọc tư vấn"),
-            btnDatLai = GiaoDien.nut("Đặt lại bộ lọc");
+            btnDatLai = GiaoDien.nut("Đặt lại");
     private final JLabel lblThongKeLoc = GiaoDien.nhan("0 sản phẩm phù hợp", 13, true, PRIMARY);
 
     // ===== Phần B: Bảng kết quả (Ẩn 100% Giá nhập) + Xem nhanh Serial & Đưa sang POS =====
     private final DefaultTableModel modelKetQua =
             GiaoDien.model(
-                    "Mã SP",
+                    "Mã sản phẩm",
                     "Mã vạch",
                     "Tên sản phẩm",
                     "Loại",
                     "Hãng",
                     "Giá niêm yết",
                     "Khuyến mãi tốt nhất",
-                    "Giá sau KM",
+                    "Giá sau khuyến mãi",
                     "Bảo hành",
                     "Tồn kho",
                     "Tuổi tồn (ngày)");
@@ -147,8 +150,8 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
     private final JLabel lblSerialSan =
             GiaoDien.nhan("Serial sẵn trong kho:", 13, true, PRIMARY_DARK);
     private final JComboBox<String> cboSerialTrongKho = new JComboBox<>();
-    private final JButton btnDuaVaoPOS = GiaoDien.nutChinh("+ Đưa vào giỏ POS"),
-            btnGhimSoSanh = GiaoDien.nutVang("Ghim vào bảng so sánh (tối đa 3 máy)"),
+    private final JButton btnDuaVaoPOS = GiaoDien.nutChinh("Đưa vào giỏ POS"),
+            btnGhimSoSanh = GiaoDien.nutVang("Ghim so sánh"),
             btnXoaSoSanh = GiaoDien.nut("Xóa bảng so sánh");
 
     // ===== Phần C: 3 Bộ công cụ tính toán tư vấn bán hàng =====
@@ -158,19 +161,19 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
     private final JSpinner spnSoLuongMua =
             new JSpinner(new SpinnerNumberModel(1, 1, 1000, 1));
     private final JTextField txtSDTKhach = new JTextField(12);
-    private final JButton btnTraDiem = GiaoDien.nut("Tra điểm SĐT");
+    private final JButton btnTraDiem = GiaoDien.nut("Tra điểm số điện thoại");
     private final JCheckBox chkDungDiemToiDa =
             new JCheckBox("Áp dụng điểm tích lũy tối đa", true);
     private final JComboBox<ChuongTrinhKhuyenMai> cboKMTuVan = new JComboBox<>();
     private final JLabel lblSPDangTinh =
-                    GiaoDien.nhan("Chọn sản phẩm ở bảng trên để tính Giá lăn bánh", 14, true, PRIMARY_DARK),
+                    GiaoDien.nhan("Chọn sản phẩm ở bảng trên để tính giá thực trả", 14, true, PRIMARY_DARK),
             lblKhachDiem = GiaoDien.nhan("Khách vãng lai (0 điểm)", 12, false, MUTED),
-            lblTienHangGoc = GiaoDien.nhan("0 đ", 15, true, TEXT),
-            lblGiamKM = GiaoDien.nhan("0 đ", 15, true, PRIMARY),
-            lblQuyDoiDiem = GiaoDien.nhan("0 đ", 15, true, PRIMARY),
-            lblTienVAT = GiaoDien.nhan("0 đ", 15, false, TEXT),
-            lblTongThucTra = GiaoDien.nhan("0 đ", 22, true, VIEN_NOI_BAT),
-            lblTongTietKiem = GiaoDien.nhan("0 đ", 18, true, CANH_BAO),
+            lblTienHangGoc = GiaoDien.nhan("0 đ", 16, true, TEXT),
+            lblGiamKM = GiaoDien.nhan("0 đ", 16, true, PRIMARY),
+            lblQuyDoiDiem = GiaoDien.nhan("0 đ", 16, true, PRIMARY),
+            lblTienVAT = GiaoDien.nhan("0 đ", 16, true, TEXT),
+            lblTongThucTra = GiaoDien.nhan("0 đ", 19, true, VIEN_NOI_BAT),
+            lblTongTietKiem = GiaoDien.nhan("0 đ", 17, true, CANH_BAO),
             lblQuaTangKem = GiaoDien.nhan("Không có quà tặng hiện vật đi kèm.", 13, true, PRIMARY);
 
     // Tab 2: Bảng tính trả góp tham khảo
@@ -188,22 +191,20 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
             cboCoSoGiaTraGop =
                     new JComboBox<>(
                             new String[] {
-                                "Theo Tổng thực trả (Giá lăn bánh)",
+                                "Theo tổng tiền thực trả",
                                 "Theo Giá niêm yết × Số lượng"
                             });
-    private final JLabel lblTraTruocHomNay = GiaoDien.nhan("0 đ", 17, true, PRIMARY_DARK),
-            lblKhoanVayLai = GiaoDien.nhan("0 đ", 17, true, TEXT),
-            lblDongMoiThang = GiaoDien.nhan("0 đ", 22, true, VIEN_NOI_BAT),
-            lblTongSauTraGop = GiaoDien.nhan("0 đ", 17, true, TEXT),
-            lblChenhLechMuaThang = GiaoDien.nhan("0 đ", 17, true, CANH_BAO);
+    private final JLabel lblTraTruocHomNay = GiaoDien.nhan("0 đ", 16, true, PRIMARY_DARK),
+            lblKhoanVayLai = GiaoDien.nhan("0 đ", 16, true, TEXT),
+            lblDongMoiThang = GiaoDien.nhan("0 đ", 19, true, VIEN_NOI_BAT),
+            lblTongSauTraGop = GiaoDien.nhan("0 đ", 16, true, TEXT),
+            lblChenhLechMuaThang = GiaoDien.nhan("0 đ", 16, true, CANH_BAO);
 
     // Tab 3: So sánh song song 2–3 sản phẩm
     private final DefaultTableModel modelSoSanh =
             GiaoDien.model("Tiêu chí đối chiếu", "Sản phẩm 1", "Sản phẩm 2", "Sản phẩm 3");
     private final JTable tblSoSanh = GiaoDien.bang(modelSoSanh);
-    private final JButton btnGhimTab3 = GiaoDien.nutVang("Ghim vào bảng so sánh (tối đa 3 máy)"),
-            btnBoBotTab3 = GiaoDien.nut("Bỏ máy cuối"),
-            btnXoaTab3 = GiaoDien.nut("Xóa bảng so sánh");
+    private final JButton btnBoBotTab3 = GiaoDien.nut("Bỏ máy cuối");
     private final JTextArea txtKetLuanSoSanh = new JTextArea(2, 40);
 
     public TraCuuTuVan_GUI(TaiKhoan tk, MainFrame main) {
@@ -213,7 +214,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
         GiaoDien.boCuc(this);
 
         // ===== Dựng Phần A: Bộ lọc đa tiêu chí =====
-        txtTuKhoa.setToolTipText("Nhập Tên sản phẩm, Mã SP hoặc Mã vạch");
+        txtTuKhoa.setToolTipText("Nhập Tên sản phẩm, Mã sản phẩm hoặc Mã vạch");
         txtThongSo.setToolTipText(
                 "Nhập nhiều từ khóa cách nhau dấu phẩy hoặc khoảng trắng, VD: Inverter 4K");
 
@@ -237,15 +238,18 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                         "Sắp xếp theo",
                         cboSapXep);
 
-        JButton btnThuGonLoc = GiaoDien.nut("Thu gọn bộ lọc");
+        JButton btnThuGonLoc = GiaoDien.nut("Thu gọn");
         btnThuGonLoc.addActionListener(
                 ev -> {
                     boolean dangHien = luoiLoc.isVisible();
                     luoiLoc.setVisible(!dangHien);
-                    btnThuGonLoc.setText(dangHien ? "Mở rộng bộ lọc" : "Thu gọn bộ lọc");
+                    btnThuGonLoc.setText(dangHien ? "Mở bộ lọc" : "Thu gọn");
                     revalidate();
                     repaint();
                 });
+
+        txtGiaTu.setToolTipText("Giá tối thiểu (VNĐ), ví dụ: 15000000");
+        txtGiaDen.setToolTipText("Giá tối đa (VNĐ), ví dụ: 30000000");
 
         JPanel thanhTamGiaVaNut =
                 GiaoDien.dong(
@@ -258,7 +262,6 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                         btnGia2Den7M,
                         btnGia7Den15M,
                         btnGiaTren15M,
-                        btnLoc,
                         btnDatLai,
                         btnThuGonLoc,
                         lblThongKeLoc);
@@ -284,25 +287,38 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                 GiaoDien.dong(
                         btnDuaVaoPOS,
                         btnGhimSoSanh,
+                        btnBoBotTab3,
                         btnXoaSoSanh,
                         lblSerialSan,
                         cboSerialTrongKho);
 
+        if (laBanHang) {
+            btnDuaVaoPOS.setToolTipText("Chuyển sản phẩm đang chọn sang giỏ bán hàng POS");
+        }
+        btnGhimSoSanh.setToolTipText("Ghim sản phẩm vào bảng so sánh song song (tối đa 3 máy)");
+        btnBoBotTab3.setToolTipText("Bỏ sản phẩm vừa ghim gần nhất khỏi bảng so sánh");
+        tblKetQua.setToolTipText("Chọn dòng sản phẩm để tính giá thực trả, trả góp hoặc so sánh");
+
+        JPanel chanBang = new JPanel(new BorderLayout(8, 0));
+        chanBang.setOpaque(false);
+        chanBang.add(thanhDuoiBang, BorderLayout.WEST);
+        chanBang.add(phanTrang, BorderLayout.EAST);
+
         JPanel phanB =
                 GiaoDien.the(
-                        "Danh sách sản phẩm phù hợp (Chọn dòng để tính giá / trả góp / so sánh)",
+                        "Danh sách sản phẩm phù hợp",
                         GiaoDien.cuon(tblKetQua),
-                        thanhDuoiBang);
-        phanB.setMinimumSize(new Dimension(600, 190));
+                        chanBang);
+        phanB.setMinimumSize(new Dimension(600, 170));
 
         // ===== Dựng Phần C: 3 Tab Công Cụ Tư Vấn Bán Hàng =====
-        tabsCongCu.addTab("1. Tính Giá Thực Trả (Giá lăn bánh)", taoTabGiaLanBanh());
+        tabsCongCu.addTab("1. Tính giá thực trả", taoTabGiaLanBanh());
         tabsCongCu.addTab("2. Bảng Tính Trả Góp Tham Khảo", taoTabTraGop());
         tabsCongCu.addTab("3. So Sánh Song Song 2–3 Sản Phẩm", taoTabSoSanh());
-        tabsCongCu.setMinimumSize(new Dimension(600, 210));
+        tabsCongCu.setMinimumSize(new Dimension(600, 235));
 
         JSplitPane chiaGiua =
-                GiaoDien.tach(JSplitPane.VERTICAL_SPLIT, phanB, tabsCongCu, 0.50);
+                GiaoDien.tach(JSplitPane.VERTICAL_SPLIT, phanB, tabsCongCu, 0.42);
         add(chiaGiua, BorderLayout.CENTER);
 
         GiaoDien.trangTri(this);
@@ -345,7 +361,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                         3,
                         "Số lượng mua",
                         spnSoLuongMua,
-                        "SĐT khách hàng (để trống nếu vãng lai)",
+                        "Số điện thoại khách hàng (để trống nếu vãng lai)",
                         oSDT,
                         "Chương trình khuyến mãi áp dụng",
                         cboKMTuVan);
@@ -356,17 +372,25 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
         luoiKetQua.setOpaque(false);
         luoiKetQua.add(taoHopSoLieu("Tiền hàng gốc", lblTienHangGoc, false));
         luoiKetQua.add(taoHopSoLieu("Giảm khuyến mãi", lblGiamKM, false));
-        luoiKetQua.add(taoHopSoLieu("Quy đổi điểm tối đa", lblQuyDoiDiem, false));
-        luoiKetQua.add(taoHopSoLieu("VAT (10%)", lblTienVAT, false));
-        luoiKetQua.add(taoHopSoLieu("TỔNG THỰC TRẢ CUỐI CÙNG", lblTongThucTra, true));
-        luoiKetQua.add(taoHopSoLieu("TỔNG TIẾT KIỆM CHO KHÁCH", lblTongTietKiem, false));
+        luoiKetQua.add(taoHopSoLieu("Quy đổi điểm", lblQuyDoiDiem, false));
+        luoiKetQua.add(taoHopSoLieu("Thuế VAT (10%)", lblTienVAT, false));
+        luoiKetQua.add(taoHopSoLieu("TỔNG THỰC TRẢ", lblTongThucTra, true));
+        luoiKetQua.add(taoHopSoLieu("TIẾT KIỆM", lblTongTietKiem, false));
 
-        JPanel p = new JPanel(new BorderLayout(0, 8));
+        JPanel noiDung = new JPanel(new BorderLayout(0, 8));
+        noiDung.setBackground(SURFACE);
+        noiDung.setBorder(new EmptyBorder(8, 12, 10, 12));
+        noiDung.add(GiaoDien.doc(dongPhuDauVao, formDauVao), BorderLayout.NORTH);
+
+        JPanel phanDuoi = new JPanel(new BorderLayout(0, 8));
+        phanDuoi.setOpaque(false);
+        phanDuoi.add(luoiKetQua, BorderLayout.NORTH);
+        phanDuoi.add(lblQuaTangKem, BorderLayout.SOUTH);
+        noiDung.add(phanDuoi, BorderLayout.CENTER);
+
+        JPanel p = new JPanel(new BorderLayout());
         p.setBackground(SURFACE);
-        p.setBorder(new EmptyBorder(10, 12, 10, 12));
-        p.add(GiaoDien.doc(dongPhuDauVao, formDauVao), BorderLayout.NORTH);
-        p.add(luoiKetQua, BorderLayout.CENTER);
-        p.add(lblQuaTangKem, BorderLayout.SOUTH);
+        p.add(GiaoDien.cuonForm(noiDung), BorderLayout.CENTER);
         return p;
     }
 
@@ -383,61 +407,68 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                         "Gói lãi suất phẳng/tháng",
                         cboGoiLaiSuat);
 
-        JPanel luoiTraGop = new JPanel(new GridLayout(1, 5, 10, 0));
+        JPanel luoiTraGop = new JPanel(new GridLayout(2, 3, 10, 8));
         luoiTraGop.setOpaque(false);
-        luoiTraGop.add(taoHopSoLieu("Số tiền trả trước hôm nay", lblTraTruocHomNay, false));
+        luoiTraGop.add(taoHopSoLieu("Trả trước hôm nay", lblTraTruocHomNay, false));
         luoiTraGop.add(taoHopSoLieu("Khoản vay lại", lblKhoanVayLai, false));
-        luoiTraGop.add(taoHopSoLieu("Số tiền đóng mỗi tháng", lblDongMoiThang, true));
-        luoiTraGop.add(taoHopSoLieu("Tổng tiền sau trả góp", lblTongSauTraGop, false));
-        luoiTraGop.add(taoHopSoLieu("Chênh lệch so với mua thẳng", lblChenhLechMuaThang, false));
+        luoiTraGop.add(taoHopSoLieu("Đóng mỗi tháng", lblDongMoiThang, true));
+        luoiTraGop.add(taoHopSoLieu("Tổng sau trả góp", lblTongSauTraGop, false));
+        luoiTraGop.add(taoHopSoLieu("Chênh lệch mua thẳng", lblChenhLechMuaThang, false));
+        JPanel oTrong = new JPanel();
+        oTrong.setOpaque(false);
+        luoiTraGop.add(oTrong);
 
-        JPanel p = new JPanel(new BorderLayout(0, 10));
+        JPanel noiDung = new JPanel(new BorderLayout(0, 10));
+        noiDung.setBackground(SURFACE);
+        noiDung.setBorder(new EmptyBorder(10, 12, 10, 12));
+        noiDung.setToolTipText(
+                "Bảng tính tham khảo theo lãi suất phẳng trên khoản vay gốc còn lại để nhân viên báo nhanh tại quầy.");
+        noiDung.add(formTraGop, BorderLayout.NORTH);
+
+        JPanel bocLuoi = new JPanel(new BorderLayout());
+        bocLuoi.setOpaque(false);
+        bocLuoi.add(luoiTraGop, BorderLayout.NORTH);
+        noiDung.add(bocLuoi, BorderLayout.CENTER);
+
+        JPanel p = new JPanel(new BorderLayout());
         p.setBackground(SURFACE);
-        p.setBorder(new EmptyBorder(10, 12, 10, 12));
-        p.add(formTraGop, BorderLayout.NORTH);
-        p.add(luoiTraGop, BorderLayout.CENTER);
-        p.add(
-                GiaoDien.nhan(
-                        "Bảng tính tham khảo theo lãi suất phẳng trên khoản vay gốc còn lại để nhân viên báo nhanh tại quầy.",
-                        12,
-                        false,
-                        MUTED),
-                BorderLayout.SOUTH);
+        p.add(GiaoDien.cuonForm(noiDung), BorderLayout.CENTER);
         return p;
     }
 
     private JPanel taoTabSoSanh() {
-        tblSoSanh.setRowHeight(34);
+        tblSoSanh.setRowHeight(40);
+        tblSoSanh.setFont(GiaoDien.phong(Font.PLAIN, 14));
+        if (tblSoSanh.getTableHeader() != null) {
+            tblSoSanh.getTableHeader().setFont(GiaoDien.phong(Font.BOLD, 14));
+        }
         txtKetLuanSoSanh.setEditable(false);
         txtKetLuanSoSanh.setLineWrap(true);
         txtKetLuanSoSanh.setWrapStyleWord(true);
         txtKetLuanSoSanh.setFocusable(false);
-        txtKetLuanSoSanh.setFont(GiaoDien.phong(Font.BOLD, 13));
+        txtKetLuanSoSanh.setFont(GiaoDien.phong(Font.BOLD, 14));
         txtKetLuanSoSanh.setForeground(PRIMARY_DARK);
         txtKetLuanSoSanh.setBackground(NEN_NOI_BAT);
         txtKetLuanSoSanh.setBorder(
                 BorderFactory.createCompoundBorder(
                         BorderFactory.createLineBorder(VIEN_NOI_BAT),
-                        new EmptyBorder(6, 10, 6, 10)));
-        JPanel thanhNut = GiaoDien.dong(btnGhimTab3, btnBoBotTab3, btnXoaTab3);
-        JPanel chanTab = GiaoDien.doc(txtKetLuanSoSanh, thanhNut);
-
+                        new EmptyBorder(8, 12, 8, 12)));
         JPanel p = new JPanel(new BorderLayout(0, 8));
         p.setBackground(SURFACE);
         p.setBorder(new EmptyBorder(8, 12, 8, 12));
         p.add(GiaoDien.cuon(tblSoSanh), BorderLayout.CENTER);
-        p.add(chanTab, BorderLayout.SOUTH);
+        p.add(txtKetLuanSoSanh, BorderLayout.SOUTH);
         capNhatBangSoSanh();
         return p;
     }
 
     private JPanel taoHopSoLieu(String tieuDe, JLabel lblGiaTri, boolean noiBat) {
-        JPanel p = new JPanel(new BorderLayout(0, 4));
+        JPanel p = new JPanel(new BorderLayout(0, 6));
         p.setBackground(noiBat ? NEN_NOI_BAT : GiaoDien.FORM_BACKGROUND);
         p.setBorder(
                 BorderFactory.createCompoundBorder(
                         BorderFactory.createLineBorder(noiBat ? VIEN_NOI_BAT : BORDER, noiBat ? 2 : 1),
-                        new EmptyBorder(8, 10, 8, 10)));
+                        new EmptyBorder(10, 12, 10, 12)));
         p.add(
                 GiaoDien.nhan(tieuDe, 12, true, noiBat ? VIEN_NOI_BAT : MUTED),
                 BorderLayout.NORTH);
@@ -446,11 +477,15 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
     }
 
     private void dinhDangNhanNoiBat() {
-        lblTongThucTra.setFont(GiaoDien.phong(Font.BOLD, 20));
+        lblTienHangGoc.setFont(GiaoDien.phong(Font.BOLD, 16));
+        lblGiamKM.setFont(GiaoDien.phong(Font.BOLD, 16));
+        lblQuyDoiDiem.setFont(GiaoDien.phong(Font.BOLD, 16));
+        lblTienVAT.setFont(GiaoDien.phong(Font.BOLD, 16));
+        lblTongThucTra.setFont(GiaoDien.phong(Font.BOLD, 19));
         lblTongThucTra.setForeground(VIEN_NOI_BAT);
         lblTongTietKiem.setFont(GiaoDien.phong(Font.BOLD, 17));
         lblTongTietKiem.setForeground(CANH_BAO);
-        lblDongMoiThang.setFont(GiaoDien.phong(Font.BOLD, 20));
+        lblDongMoiThang.setFont(GiaoDien.phong(Font.BOLD, 19));
         lblDongMoiThang.setForeground(VIEN_NOI_BAT);
         lblTraTruocHomNay.setFont(GiaoDien.phong(Font.BOLD, 16));
         lblKhoanVayLai.setFont(GiaoDien.phong(Font.BOLD, 16));
@@ -466,20 +501,27 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
             btnGia2Den7M,
             btnGia7Den15M,
             btnGiaTren15M,
-            btnLoc,
             btnDatLai,
             btnDuaVaoPOS,
             btnGhimSoSanh,
-            btnXoaSoSanh,
-            btnTraDiem,
-            btnGhimTab3,
             btnBoBotTab3,
-            btnXoaTab3
+            btnXoaSoSanh,
+            btnTraDiem
         };
         for (int i = 0; i < nut.length; i++) {
             nut[i].addActionListener(this);
         }
 
+        Runnable locKhiGo =
+                () -> {
+                    if (!dangCapNhatBoLoc) {
+                        locVaSapXepAnToan(false);
+                    }
+                };
+        GiaoDien.ganLocTuDong(txtTuKhoa, 180, locKhiGo);
+        GiaoDien.ganLocTuDong(txtThongSo, 180, locKhiGo);
+        GiaoDien.ganLocTuDong(txtGiaTu, 220, locKhiGo);
+        GiaoDien.ganLocTuDong(txtGiaDen, 220, locKhiGo);
         txtTuKhoa.addActionListener(this);
         txtThongSo.addActionListener(this);
         txtGiaTu.addActionListener(this);
@@ -492,8 +534,30 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                         locVaSapXepAnToan();
                     }
                 };
-        cboLoaiHang.addActionListener(suKienLoc);
-        cboThuongHieu.addActionListener(suKienLoc);
+        cboLoaiHang.addActionListener(
+                e -> {
+                    if (dangCapNhatBoLoc) return;
+                    dangCapNhatBoLoc = true;
+                    try {
+                        GiaoDien.dongBoLienDongLoaiVaHang(
+                                taoCapLoaiHangTuVan(), cboLoaiHang, cboThuongHieu, true);
+                    } finally {
+                        dangCapNhatBoLoc = false;
+                    }
+                    locVaSapXepAnToan();
+                });
+        cboThuongHieu.addActionListener(
+                e -> {
+                    if (dangCapNhatBoLoc) return;
+                    dangCapNhatBoLoc = true;
+                    try {
+                        GiaoDien.dongBoLienDongLoaiVaHang(
+                                taoCapLoaiHangTuVan(), cboLoaiHang, cboThuongHieu, false);
+                    } finally {
+                        dangCapNhatBoLoc = false;
+                    }
+                    locVaSapXepAnToan();
+                });
         cboXuatXu.addActionListener(suKienLoc);
         cboTinhTrangUuTien.addActionListener(suKienLoc);
         cboSapXep.addActionListener(suKienLoc);
@@ -559,11 +623,18 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
         cboGoiLaiSuat.addActionListener(suKienTraGop);
         cboCoSoGiaTraGop.addActionListener(suKienTraGop);
 
-        GiaoDien.phimTat(this, "ctrl F", () -> GiaoDien.tieuDiem(txtTuKhoa));
-        GiaoDien.phimTat(this, "F5", btnDatLai);
+        GiaoDien.phimTatChuan(this, null, null, null, btnDatLai, txtTuKhoa);
+    }
+
+    public void focusOQuet() {
+        javax.swing.SwingUtilities.invokeLater(() -> GiaoDien.tieuDiem(txtTuKhoa));
     }
 
     public void taiDuLieu() {
+        taiDuLieu(false);
+    }
+
+    private void taiDuLieu(boolean baoLoiBangHopThoai) {
         String maGiu = spDangChon == null ? null : spDangChon.getMaSanPham();
         tatCaSanPham.clear();
         tatCaKhuyenMai.clear();
@@ -585,6 +656,9 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
             danhSachBanChay = new HoaDon_BUS().topSanPhamBanChay(200);
         } catch (Exception ex) {
             loiTai = ex.getMessage();
+            if (loiTai == null || loiTai.trim().isEmpty()) {
+                loiTai = "Chưa kết nối được SQL Server.";
+            }
         }
 
         // Đồng bộ lại các sản phẩm đã ghim so sánh với dữ liệu tồn/giá mới nhất
@@ -605,10 +679,17 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
         }
 
         napLuaChonBoLoc();
-        locVaSapXepAnToan();
+        locVaSapXepAnToan(false);
         if (loiTai != null) {
             lblThongKeLoc.setForeground(GiaoDien.ERROR);
             lblThongKeLoc.setText("Chưa tải được dữ liệu: " + loiTai);
+            if (baoLoiBangHopThoai) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Chưa tải được dữ liệu sản phẩm từ SQL Server:\n" + loiTai,
+                        "Lỗi kết nối dữ liệu",
+                        JOptionPane.ERROR_MESSAGE);
+            }
         } else {
             lblThongKeLoc.setForeground(PRIMARY);
         }
@@ -679,17 +760,27 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
     }
 
     private void locVaSapXepAnToan() {
+        locVaSapXepAnToan(true);
+    }
+
+    private void locVaSapXepAnToan(boolean hienHopThoai) {
         try {
             locVaSapXep();
+            lblThongKeLoc.setForeground(PRIMARY);
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Giá nhập không hợp lệ. Vui lòng nhập số nguyên dương (VD: 5000000).",
-                    "Thông báo",
-                    JOptionPane.WARNING_MESSAGE);
+            String loi = "Giá nhập không hợp lệ. Vui lòng nhập số nguyên dương (VD: 5000000).";
+            lblThongKeLoc.setForeground(GiaoDien.ERROR);
+            lblThongKeLoc.setText(loi);
+            if (hienHopThoai) {
+                JOptionPane.showMessageDialog(this, loi, "Thông báo", JOptionPane.WARNING_MESSAGE);
+            }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(
-                    this, ex.getMessage(), "Thông báo", JOptionPane.WARNING_MESSAGE);
+            String loi = ex.getMessage() == null ? "Điều kiện lọc chưa hợp lệ." : ex.getMessage();
+            lblThongKeLoc.setForeground(GiaoDien.ERROR);
+            lblThongKeLoc.setText(loi);
+            if (hienHopThoai) {
+                JOptionPane.showMessageDialog(this, loi, "Thông báo", JOptionPane.WARNING_MESSAGE);
+            }
         }
     }
 
@@ -807,10 +898,18 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
             }
         }
 
+        ketQuaLocUngVien.clear();
+        ketQuaLocUngVien.addAll(ungVien);
+        phanTrang.veTrangDau();
+        hienThiTrangHienTai();
+    }
+
+    private void hienThiTrangHienTai() {
         hienThi.clear();
         modelKetQua.setRowCount(0);
-        for (int i = 0; i < ungVien.size(); i++) {
-            Object[] r = ungVien.get(i);
+        List<Object[]> trang = phanTrang.layTrangHienTai(ketQuaLocUngVien);
+        for (int i = 0; i < trang.size(); i++) {
+            Object[] r = trang.get(i);
             SanPham sp = (SanPham) r[0];
             double giaSauKM = ((Number) r[1]).doubleValue();
             String nhanKM = (String) r[2];
@@ -833,7 +932,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                     });
         }
 
-        lblThongKeLoc.setText(hienThi.size() + " sản phẩm phù hợp");
+        lblThongKeLoc.setText(ketQuaLocUngVien.size() + " sản phẩm phù hợp");
         if (!hienThi.isEmpty()) {
             tblKetQua.setRowSelectionInterval(0, 0);
         } else {
@@ -995,6 +1094,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
         }
 
         int soSerialSan = 0;
+        boolean loiTaiSerial = false;
         if (!spDangChon.isQuanLySerial()) {
             lblSerialSan.setVisible(false);
             cboSerialTrongKho.setVisible(false);
@@ -1005,21 +1105,30 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                 dsSr =
                         new SanPhamSerial_BUS()
                                 .getTheoSanPham(spDangChon.getMaSanPham(), "Trong kho");
-            } catch (SQLException ignore) {
+            } catch (SQLException ex) {
+                loiTaiSerial = true;
             }
             soSerialSan = dsSr.size();
-            if (soSerialSan == 0 && spDangChon.getSoLuongTon() > 0) {
+            if (loiTaiSerial) {
+                lblSerialSan.setText("Lỗi tải Serial (kiểm tra SQL Server)");
+                cboSerialTrongKho.addItem("-- Không tải được Serial --");
+            } else if (soSerialSan == 0 && spDangChon.getSoLuongTon() > 0) {
                 lblSerialSan.setText("Serial sẵn: 0 máy (đang giữ đơn nháp)");
+                cboSerialTrongKho.addItem("-- Không có Serial sẵn --");
             } else {
                 lblSerialSan.setText("Serial sẵn (" + soSerialSan + " máy):");
-            }
-            cboSerialTrongKho.addItem("-- Xem Serial trong kho --");
-            for (int i = 0; i < soSerialSan; i++) {
-                cboSerialTrongKho.addItem(dsSr.get(i).getSoSerial());
+                if (soSerialSan == 0) {
+                    cboSerialTrongKho.addItem("-- Hết Serial sẵn --");
+                } else {
+                    for (int i = 0; i < soSerialSan; i++) {
+                        cboSerialTrongKho.addItem(dsSr.get(i).getSoSerial());
+                    }
+                    cboSerialTrongKho.setSelectedIndex(0);
+                }
             }
             lblSerialSan.setVisible(true);
             cboSerialTrongKho.setVisible(true);
-            cboSerialTrongKho.setEnabled(soSerialSan > 0);
+            cboSerialTrongKho.setEnabled(!loiTaiSerial && soSerialSan > 0);
         }
         if (lblSerialSan.getParent() != null) {
             lblSerialSan.getParent().revalidate();
@@ -1028,6 +1137,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
 
         boolean sanSangBan =
                 laBanHang
+                        && !loiTaiSerial
                         && "Đang bán".equals(spDangChon.getTrangThai())
                         && spDangChon.getSoLuongTon() > 0
                         && (!spDangChon.isQuanLySerial() || soSerialSan > 0);
@@ -1156,7 +1266,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
         for (int i = 0; i < tatCaSanPham.size(); i++) {
             SanPham s = tatCaSanPham.get(i);
             if (maTang != null && maTang.equalsIgnoreCase(s.getMaSanPham())) {
-                return "🎁 Quà tặng kèm theo đơn: "
+                return "Quà tặng kèm theo đơn: "
                         + km.getSoLuongTang()
                         + " × "
                         + s.getTenSanPham()
@@ -1165,7 +1275,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                         + " đ)";
             }
         }
-        return "🎁 Quà tặng kèm theo đơn: "
+        return "Quà tặng kèm theo đơn: "
                 + km.getSoLuongTang()
                 + " × "
                 + (maTang == null ? "Sản phẩm quà tặng" : maTang);
@@ -1196,7 +1306,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
             lblKhachDiem.setText("Khách vãng lai (0 điểm)");
         } else {
             lblKhachDiem.setForeground(CANH_BAO);
-            lblKhachDiem.setText("Chưa khớp SĐT thành viên (tính 0 điểm)");
+            lblKhachDiem.setText("Chưa khớp số điện thoại thành viên (tính 0 điểm)");
         }
         capNhatGiaLanBanhVaTraGop();
     }
@@ -1207,7 +1317,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
         if (!sdt.isEmpty() && khachDangTra == null) {
             JOptionPane.showMessageDialog(
                     this,
-                    "Chưa tìm thấy khách hàng thành viên có SĐT / Mã: "
+                    "Chưa tìm thấy khách hàng thành viên có số điện thoại / mã: "
                             + sdt
                             + ".\nHệ thống tạm tính theo khách vãng lai (0 điểm).",
                     "Tra cứu điểm khách hàng",
@@ -1217,7 +1327,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
 
     private void capNhatGiaLanBanhVaTraGop() {
         if (spDangChon == null) {
-            lblSPDangTinh.setText("Chọn sản phẩm ở bảng trên để tính Giá lăn bánh");
+            lblSPDangTinh.setText("Chọn sản phẩm ở bảng trên để tính giá thực trả");
             lblTienHangGoc.setText("0 đ");
             lblGiamKM.setText("0 đ");
             lblQuyDoiDiem.setText("0 đ");
@@ -1343,7 +1453,6 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
         modelSoSanh.setRowCount(0);
         boolean coSoSanh = !dsSoSanh.isEmpty();
         btnBoBotTab3.setEnabled(coSoSanh);
-        btnXoaTab3.setEnabled(coSoSanh);
         btnXoaSoSanh.setEnabled(coSoSanh);
         if (!coSoSanh) {
             txtKetLuanSoSanh.setText(
@@ -1446,7 +1555,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                                 + dsSoSanh.get(idxBaoHanhDaiNhat).getThoiHanBaoHanh()
                                 + " tháng).";
         txtKetLuanSoSanh.setText(
-                "Kết luận: Rẻ nhất sau KM là "
+                "Kết luận: Rẻ nhất sau khuyến mãi là "
                         + dsSoSanh.get(idxReNhat).getTenSanPham()
                         + " ("
                         + InHoaDon.tien(mangGiaSau[idxReNhat])
@@ -1463,6 +1572,14 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
     }
 
     private boolean chonSanPhamTrongBangHienTai(String maSP) {
+        for (int i = 0; i < ketQuaLocUngVien.size(); i++) {
+            SanPham sp = (SanPham) ketQuaLocUngVien.get(i)[0];
+            if (maSP.equalsIgnoreCase(sp.getMaSanPham())) {
+                phanTrang.chuyenDenTrangChuaChiSo(i);
+                hienThiTrangHienTai();
+                break;
+            }
+        }
         for (int i = 0; i < hienThi.size(); i++) {
             if (maSP.equalsIgnoreCase(hienThi.get(i).getMaSanPham())) {
                 int viewRow = tblKetQua.convertRowIndexToView(i);
@@ -1472,6 +1589,15 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
             }
         }
         return false;
+    }
+
+    private List<String[]> taoCapLoaiHangTuVan() {
+        List<String[]> ds = new ArrayList<>();
+        for (int i = 0; i < tatCaSanPham.size(); i++) {
+            SanPham sp = tatCaSanPham.get(i);
+            ds.add(new String[] {sp.getLoaiHang(), sp.getThuongHieu()});
+        }
+        return ds;
     }
 
     private void datLaiBoLocKhongLoc() {
@@ -1498,8 +1624,13 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
     }
 
     private void chonTamGiaNhanh(String tu, String den) {
-        txtGiaTu.setText(tu);
-        txtGiaDen.setText(den);
+        dangCapNhatBoLoc = true;
+        try {
+            txtGiaTu.setText(tu);
+            txtGiaDen.setText(den);
+        } finally {
+            dangCapNhatBoLoc = false;
+        }
         locVaSapXep();
     }
 
@@ -1510,7 +1641,17 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
         if (main == null) {
             return;
         }
-        main.daySanPhamSangPOS(spDangChon, null);
+        String serialChon = null;
+        if (spDangChon.isQuanLySerial()
+                && cboSerialTrongKho.isVisible()
+                && cboSerialTrongKho.isEnabled()
+                && cboSerialTrongKho.getSelectedItem() != null) {
+            String chon = cboSerialTrongKho.getSelectedItem().toString().trim();
+            if (!chon.isEmpty() && !chon.startsWith("--")) {
+                serialChon = chon;
+            }
+        }
+        main.daySanPhamSangPOS(spDangChon, serialChon);
     }
 
     public List<SanPham> getDanhSachSoSanh() {
@@ -1578,10 +1719,10 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                 locVaSapXep();
             } else if (o == btnDatLai) {
                 datLaiBoLocKhongLoc();
-                taiDuLieu();
+                taiDuLieu(true);
             } else if (o == btnDuaVaoPOS) {
                 dayDangChonSangPOS();
-            } else if (o == btnGhimSoSanh || o == btnGhimTab3) {
+            } else if (o == btnGhimSoSanh) {
                 ghimSanPhamSoSanh(spDangChon);
                 tabsCongCu.setSelectedIndex(2);
             } else if (o == btnBoBotTab3) {
@@ -1589,7 +1730,7 @@ public class TraCuuTuVan_GUI extends JPanel implements ActionListener {
                     dsSoSanh.remove(dsSoSanh.size() - 1);
                     capNhatBangSoSanh();
                 }
-            } else if (o == btnXoaSoSanh || o == btnXoaTab3) {
+            } else if (o == btnXoaSoSanh) {
                 xoaBangSoSanh();
             } else if (o == btnTraDiem) {
                 traKhachTheoSDT();

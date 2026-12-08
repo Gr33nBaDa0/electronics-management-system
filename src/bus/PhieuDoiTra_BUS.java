@@ -6,6 +6,7 @@ import entity.PhieuDoiTra;
 import entity.TaiKhoan;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -15,6 +16,14 @@ public class PhieuDoiTra_BUS {
 
     public List<PhieuDoiTra> getAllPhieuDoiTra() throws SQLException {
         return dao.getAllPhieuDoiTra();
+    }
+
+    public List<String> timTheoKhachHoacSerialTra(String tuKhoa, LocalDate tu, LocalDate den)
+            throws SQLException {
+        if (tuKhoa == null || tuKhoa.trim().isEmpty() || tu == null || den == null) {
+            return new ArrayList<>();
+        }
+        return dao.timTheoKhachHoacSerialTra(tuKhoa.trim(), tu, den);
     }
 
     public List<Object[]> getDiemTinhLai() throws SQLException {
@@ -164,6 +173,16 @@ public class PhieuDoiTra_BUS {
         return dao.soConTra(hd.trim(), sp.trim(), laQuaTang, boQua);
     }
 
+    public void xacNhanDaChi(String id, TaiKhoan tk) throws SQLException {
+        if (tk == null) {
+            throw new IllegalArgumentException("Thiếu thông tin tài khoản thao tác.");
+        }
+        if (id == null || id.trim().isEmpty()) {
+            throw new IllegalArgumentException("Chưa chọn phiếu đổi trả cần đối soát khoản chi.");
+        }
+        dao.xacNhanDaChi(id.trim(), tk);
+    }
+
     public double duTinh(String id, TaiKhoan tk) throws SQLException {
         if (tk == null) {
             throw new IllegalArgumentException("Thiếu thông tin tài khoản thao tác.");
@@ -182,5 +201,9 @@ public class PhieuDoiTra_BUS {
             throw new IllegalArgumentException("Chưa chọn phiếu đổi trả cần hoàn tất.");
         }
         return dao.hoanTat(id.trim(), daXacNhan, tk);
+    }
+
+    public List<PhieuDoiTra> timTheoPhanCongHoanTien(String maPhanCong) throws SQLException {
+        return dao.timTheoPhanCongHoanTien(maPhanCong);
     }
 }
